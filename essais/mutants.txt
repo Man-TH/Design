@@ -1,0 +1,646 @@
+# Un défaut par ligne, que les essais doivent trouver : niveau|fichier|texte à chercher|remplacement
+# Niveaux : regles (Essais.exe), integration (essais\integration.ps1), verrou (essais\verrou.ps1), maquette (Essais.exe
+# avec le prototype HTML, option -Maquette). Le texte cherché ne doit apparaître qu'une fois dans le fichier.
+regles|src\Natif\ApplicationActive.cs|f.Left <= ecran.Left|f.Left < ecran.Left
+regles|src\Natif\ApplicationActive.cs|f.Bottom >= ecran.Bottom|f.Bottom >= ecran.Bottom - 50
+regles|src\Natif\ApplicationActive.cs|n.Length > 10) n = n.Substring(10)|n.Length > 10) n = n.Substring(9)
+regles|src\Natif\ApplicationActive.cs|n.EndsWith(" Windows", StringComparison.Ordinal) && n.Length > 8|n.EndsWith(" Windows", StringComparison.Ordinal) && n.Length > 80
+regles|src\Natif\ApplicationActive.cs|return classe == "Progman" \|\||return classe == "Programme" \|\|
+regles|src\Natif\ApplicationActive.cs|if (agrandie && (style & Win32.WS_THICKFRAME) != 0) return false;|
+regles|src\Natif\ApplicationActive.cs|if (agrandie && (style & Win32.WS_THICKFRAME) != 0)|if (agrandie)
+regles|src\Natif\ApplicationActive.cs|if (!montree \|\| nonEnvahissante) return false;|if (nonEnvahissante) return false;
+regles|src\Natif\ApplicationActive.cs|if (!montree \|\| nonEnvahissante) return false;|if (!montree) return false;
+integration|src\Natif\ApplicationActive.cs|EstPleinEcran(r, Win32.EcranPrincipal(), montree, Win32.IsZoomed(h), style,|EstPleinEcran(r, Win32.EcranPrincipal(), montree, false, style,
+regles|src\Barre\BarreDuHaut.cs|return msg == Win32.WM_DISPLAYCHANGE \|\| (msg|return (msg
+regles|src\Barre\BarreDuHaut.cs|(long)w == Win32.SPI_SETWORKAREA)|true)
+integration|src\Programme.cs|if (e.Equals(ecranVu) && z.Equals(zoneVue)) return;|
+regles|src\Barre\BarreDuHaut.cs|"\u00A0\u00A0"|" "
+regles|src\Barre\BarreDuHaut.cs|t.ToString("ddd d MMM", Langue.Culture)|t.ToString("ddd dd MMM", Langue.Culture)
+regles|src\Barre\Raccourci.cs|{ "Maj", 0x10 }|{ "Maj", 0x11 }
+regles|src\Barre\Raccourci.cs|else return null;|else vk[i] = 0;
+regles|src\Barre\Raccourci.cs|(ushort)(0x70 + f - 1)|(ushort)(0x70 + f)
+regles|src\Barre\Raccourci.cs|f >= 1 && f <= 24|f >= 0 && f <= 25
+regles|src\Natif\BarreReservee.cs|propose.Top + epaisseur)|propose.Bottom)
+regles|src\Natif\ZoneNotification.cs|ok = message == NIM_ADD;|ok = true;
+regles|src\Natif\ZoneNotification.cs|if (icone == null) return false;|if (icone == null) return true;
+regles|src\Natif\ZoneNotification.cs|if (d.Version > 4 \|\| icone == null) return false;|if (icone == null) return false;
+regles|src\Natif\ZoneNotification.cs|icone.Cachee = (d.Etat & 1) != 0;|icone.Cachee = false;
+regles|src\Natif\ZoneNotification.cs|(d.Guid != Guid.Empty && i.Guid == d.Guid)|false
+regles|src\Natif\ZoneNotification.cs|l = new IntPtr(message \| (int)(i.Uid << 16));|l = new IntPtr(message);
+regles|src\Natif\ZoneNotification.cs|if (Change != null) Change();\n            return ok;|return ok;
+regles|src\Barre\PanneauNotification.cs|pid == pidMenu && !vraieFenetre && !bureau;|pid == pidMenu && !bureau;
+regles|src\Barre\PanneauNotification.cs|pid == pidMenu && !vraieFenetre && !bureau;|pid == pidMenu && !vraieFenetre;
+regles|src\Barre\PanneauNotification.cs|pidMenu != 0 && pid == pidMenu && !vraieFenetre|pidMenu != 0 && !vraieFenetre
+regles|src\Barre\PanneauNotification.cs|return pidMenu != 0 && pid == pidMenu|return pid == pidMenu
+regles|src\Barre\PanneauNotification.cs|if (panneau \|\| aucune) return true;|if (panneau) return true;
+regles|src\Barre\PanneauNotification.cs|if (panneau \|\| aucune) return true;|if (aucune) return true;
+regles|src\Interface\ImagePixels.cs|a = masque[o] == 0 ? (byte)255 : (byte)0;|a = 255;
+regles|src\Interface\ImagePixels.cs|sortie[o] = (byte)(couleurs[o] * a / 255);|sortie[o] = couleurs[o];
+maquette|src\Interface\Theme.cs|BmMarge = 9|BmMarge = 8
+regles|src\Interface\Toile.cs|static float Recouvrement(int p, float a, float b) { return Borne(Math.Min(p + 1, b) - Math.Max(p, a)); }|static float Recouvrement(int p, float a, float b) { return p >= a && p < b ? 1 : 0; }
+regles|src\Interface\Toile.cs|+ Math.Min(Math.Max(qx, qy), 0) - rayon;|- rayon;
+regles|src\Interface\Toile.cs|return Borne(.5f - d) - Borne(.5f - (d + e));|return Borne(.5f - d);
+regles|src\Interface\Toile.cs|if (DistanceArrondi(x, y, dessous, rayonDessous) < -.5f) return 0;|
+regles|src\Interface\Toile.cs|return .5f * Erfc(d * k);|return .5f * Erfc(d / sigma);
+regles|src\Interface\Toile.cs|return x >= 0 ? r : 2 - r;|return r;
+regles|src\Interface\Menu.cs|i = ((i + pas) % n + n) % n;|i = (i + pas) % n;
+regles|src\Interface\Menu.cs|if (!e.Trait && !e.Titre && !e.Inactif) return i;|if (!e.Trait && !e.Titre) return i;
+regles|src\Natif\Chemins.cs|StringComparison.OrdinalIgnoreCase|StringComparison.Ordinal
+regles|src\Natif\DossiersConnus.cs|string ressource = Marshal.PtrToStringUni(d.NomTraduit);|string ressource = Marshal.PtrToStringUni(d.Nom);
+integration|src\Natif\BarreWindows.cs|if (barre != IntPtr.Zero && File.Exists(fichierEtat)) EcrireEtat(barre, LireOrigine());|
+integration|src\Natif\BarreWindows.cs|                    Cacher();\n            };|                    { }\n            };
+integration|src\Programme.cs|if (app.PleinEcran) { if (barre.Visible) barre.Masquer(); dock.Escamoter(); }|if (System.DateTime.MinValue.Year == 2) { }
+integration|src\Natif\ZoneNotification.cs|            Win32.SendNotifyMessage(Win32.HWND_BROADCAST, MessageBarreCreee, IntPtr.Zero, IntPtr.Zero);\n            Journal.Info("Zone de notification : icônes redemandées");|            Journal.Info("Zone de notification : icônes redemandées");
+integration|src\Programme.cs|BarreReservee.Annoncer = zone.AnnoncerBientot;|BarreReservee.Annoncer = delegate { };
+integration|src\Programme.cs|if (restaurer) { new BarreWindows(Journal.Dossier, null).Rendre();|if (restaurer) {
+regles|src\Dock\MesuresDock.cs|m.Hauteur = taille + m.Marge * 2;|m.Hauteur = taille + m.Marge;
+regles|src\Dock\MesuresDock.cs|int d = Math.Abs(Pour(t, cases, separateurs).Largeur - largeurVoulue);|int d = Pour(t, cases, separateurs).Largeur - largeurVoulue;
+regles|src\Dock\ContenuDock.cs|if (cible == null && f.Exe != null) cible = resultat.Find(e => e.Epingle && Chemins.MemeChemin(e.Cible, f.Exe));|
+regles|src\Dock\ContenuDock.cs|l.AddRange(t.FindAll(e => !e.Epingle));|l.InsertRange(0, t.FindAll(e => !e.Epingle));
+regles|src\Dock\ContenuDock.cs|if (cible == null) { cible = new ElementDock { Id = id, Cible = f.Exe, Section = PRINCIPALE }; resultat.Add(cible); }|if (cible == null) { cible = new ElementDock { Id = id, Cible = f.Exe, Section = GAUCHE }; resultat.Add(cible); }
+regles|src\Dock\ContenuDock.cs|cible = resultat.Find(e => !e.Epingle && string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase));|cible = null;
+regles|src\Dock\ContenuDock.cs|if (sans[i].Epingle) (i < n ? gauche : principale).Add(sans[i].Id);|(i < n ? gauche : principale).Add(sans[i].Id);
+regles|src\Dock\ContenuDock.cs|if (i != s) (s >= 0 && i < s ? gauche : principale).Add(ids[i]);|if (i != s) (s >= 0 && i > s ? gauche : principale).Add(ids[i]);
+regles|src\Dock\ContenuDock.cs|: Math.Max(n, Math.Min(fin, rang));|: Math.Max(n, Math.Min(sans.Count, rang));
+regles|src\Dock\ContenuDock.cs|return point < separateur ? GAUCHE : PRINCIPALE;|return point > separateur ? GAUCHE : PRINCIPALE;
+regles|src\Dock\ContenuDock.cs|return Ordonner(visibles, id, visibles.FindAll(e => e.Epingle).Count, PRINCIPALE);|return Ordonner(visibles, id, 0, PRINCIPALE);
+integration|src\Dock\DockFlottant.cs|Enregistrer(ContenuDock.Ordonner(visibles, e.Id, rang, section));|Enregistrer(ContenuDock.Ordonner(visibles, e.Id, rang, ContenuDock.PRINCIPALE));
+integration|src\Dock\DockFlottant.cs|section = ContenuDock.SectionDuPoint(sep, xEcran - gauche);|section = ContenuDock.PRINCIPALE;
+regles|src\Dock\ContenuDock.cs|if (g + c / 2f < point) r++;|if (g < point) r++;
+regles|src\Natif\Fenetres.cs|(styleEx & Win32.WS_EX_NOACTIVATE) == 0 && !possedee|(styleEx & Win32.WS_EX_NOACTIVATE) == 0
+regles|src\Natif\Fenetres.cs|if (!visible \|\| masquee) return false;|if (!visible) return false;
+regles|src\Natif\Depot.cs|int e = voulu & permis & (COPIER \| LIEN);|int e = voulu & permis;
+regles|src\Natif\Miniature.cs|double e = Math.Min(|double e = Math.Max(
+regles|src\Natif\Applications.cs|return analyse.Substring(PREFIXE_APPLICATIONS.Length);|return analyse;
+regles|src\Interface\ImagePixels.cs|if (p[i] > p[i + 3] \|\| p[i + 1] > p[i + 3] \|\| p[i + 2] > p[i + 3]) return false;|if (p[i] >= p[i + 3]) return false;
+regles|src\Interface\Pinceau.cs|float w = (Math.Min(s + 1, b) - Math.Max(s, a)) / e;|float w = Math.Min(s + 1, b) - Math.Max(s, a);
+integration|src\Programme.cs|if (barre.Visible) barre.Masquer(); dock.Escamoter(); }|if (barre.Visible) barre.Masquer(); }
+integration|src\Dock\DockFlottant.cs|if (masquageAuto) declencheur.Poser(); else Reserve.Inscrire();|if (masquageAuto) declencheur.Poser();
+integration|src\Natif\BarreReservee.cs|            if (Ecarter != null) Ecarter();|
+regles|src\Natif\Son.cs|if (niveau < .34f) return "";|if (niveau < .5f) return "";
+regles|src\Natif\Son.cs|if (!disponible \|\| muet) return|if (muet) return
+regles|src\Natif\Reseau.cs|if (!c.Active \|\| !c.Passerelle) continue;|if (!c.Active) continue;
+regles|src\Natif\Reseau.cs|return filaire ? Liaison.Filaire : sansFil ? Liaison.SansFil : Liaison.Aucune;|return sansFil ? Liaison.SansFil : filaire ? Liaison.Filaire : Liaison.Aucune;
+regles|src\Natif\Reseau.cs|c.Type == NetworkInterfaceType.Loopback \|\| c.Type == NetworkInterfaceType.Tunnel|c.Type == NetworkInterfaceType.Loopback
+regles|src\Interface\Surface.cs|reste -= n * Win32.CRAN_MOLETTE;|
+regles|src\Barre\MenusBarre.cs|sonCoupe ? Langue.T("Rétablir le son", "Unmute") : Langue.T("Couper le son", "Mute")|Langue.T("Couper le son", "Mute")
+integration|src\Interface\Surface.cs|s.Molette(s.CleSous(Win32.BasMot(l) - s.X, Win32.HautMot(l) - s.Y), Win32.HautMot(w)); return IntPtr.Zero;|return IntPtr.Zero;
+integration|src\Interface\Surface.cs|s.ClicMilieu(s.CleSous(Win32.BasMot(l), Win32.HautMot(l))); return IntPtr.Zero;|return IntPtr.Zero;
+integration|src\Barre\BarreDuHaut.cs|if (liste != null) OuvrirMenu(cle, boite, liste);|
+integration|src\Barre\BarreDuHaut.cs|if (son.Relire()) { Journal.Info(EtatTexte()); Redessiner(); }|son.Relire();
+integration|src\Interface\Menu.cs|DROITE = 0x27;\n            if (!Ouvert) return;|DROITE = 0x27;
+integration|src\Dock\DeclencheurDock.cs|if (msg == Win32.WM_MOUSEMOVE && Toucher != null) { Toucher(); traite = true; }|
+integration|src\Dock\DockFlottant.cs|if (actif) { Reserve.Retirer(); revele = true;|if (actif) { revele = true;
+integration|src\Dock\DockFlottant.cs|            revele = false;\n            bulle.Cacher();\n            sortieVisee = true;|            bulle.Cacher();\n            sortieVisee = true;
+integration|src\Dock\DockFlottant.cs|            sortieVisee = true;\n            Animer();\n        }|            Animer();\n        }
+integration|src\Dock\DockFlottant.cs|if (ElementSous(Win32.BasMot(l), Win32.HautMot(l)) < 0) { Win32.GetCursorPos(out c); OuvrirMenuDock(c.X); traite = true; }|
+integration|src\Dock\DockFlottant.cs|                    ArmerMasque();\n                    break;\n                case Win32.WM_MBUTTONUP:|                    break;\n                case Win32.WM_MBUTTONUP:
+regles|src\Natif\Reseau.cs|return signal >= 75 ? 4|return signal > 75 ? 4
+regles|src\Natif\Reseau.cs|if (signal < 0) return 4;|if (signal < 0) return 1;
+regles|src\Natif\Applications.cs|return m.Length == 5 && m[0].Length > 0 && m[4].Length > 0 ? m[0] + "_" + m[4] : null;|return m.Length == 5 && m[0].Length > 0 && m[4].Length > 0 ? m[0] + "_" + m[3] : null;
+regles|src\Natif\Applications.cs|return i > 0 && t > 0 && t < i ? id.Substring(0, i) : null;|return i > 0 && t > 0 && t < i ? id : null;
+regles|src\Natif\BoutonsTaches.cs|if (etat != ERREUR && etat != PAUSE) etat = NORMALE;|etat = NORMALE;
+regles|src\Natif\BoutonsTaches.cs|if (etat == SANS) valeur = 0;|
+regles|src\Natif\BoutonsTaches.cs|if (e.Etat == SANS && e.Pastille == null) etats.Remove(hwnd); else etats[hwnd] = e;|etats[hwnd] = e;
+integration|src\Natif\BoutonsTaches.cs|!SetProp(barre, PROPRIETE, fenetre)|!SetProp(barre, PROPRIETE + "x", fenetre)
+verrou|src\Natif\ApplicationActive.cs|                if (p != Fenetre) Evaluer(p);|
+integration|src\Natif\ApplicationActive.cs|oubliee = evt == EVENT_OBJECT_HIDE ? h : IntPtr.Zero; Oublier(); }|oubliee = evt == EVENT_OBJECT_HIDE ? h : IntPtr.Zero; }
+integration|src\Dock\DockFlottant.cs|r = deposes.Count > 0 && deposes.TrueForAll(d => Applications.OuvrePar(e.Id, d));|r = false;
+integration|src\Natif\Applications.cs|return hr != 0 ? hr : h.Invoke(donnees);|return hr;
+integration|src\Natif\Reseau.cs|DECALAGE_QUALITE = 576;|DECALAGE_QUALITE = 572;
+integration|src\Dock\DockFlottant.cs|r = deposes.Count > 0 && deposes.TrueForAll(d => Applications.OuvrePar(e.Id, d));|r = deposes.Count > 0;
+verrou|src\Natif\ApplicationActive.cs|if (h != IntPtr.Zero && h != p) Reverifier(h); else Arreter(ref relecture);|Arreter(ref relecture);
+verrou|src\Natif\ApplicationActive.cs|                Evaluer(p);\n                if (h != IntPtr.Zero|                Evaluer(h);\n                if (h != IntPtr.Zero
+regles|src\Natif\BarreReservee.cs|return !posee \|\| derniere.Left != voulue.Left|return derniere.Left != voulue.Left
+regles|src\Natif\BarreReservee.cs|\|\| derniere.Right != voulue.Right \|\| derniere.Bottom != voulue.Bottom;|\|\| derniere.Right != voulue.Right;
+integration|src\Natif\Fenetres.cs|            foreach (var f in fenetres) ShowWindowAsync(f.Hwnd, Win32.SW_MINIMIZE);|
+integration|src\Natif\Fenetres.cs|            foreach (var f in fenetres) Win32.PostMessage(f.Hwnd, Win32.WM_SYSCOMMAND, new IntPtr(Win32.SC_CLOSE), IntPtr.Zero);|
+integration|src\Dock\BulleDock.cs|                    if (Choisie != null) Choisie(f);|
+integration|src\Dock\DockFlottant.cs|cible.Fenetres.Count > 0) Fenetres.Montrer(cible.Fenetres);|cible.Fenetres.Count > 0) { }
+integration|src\Dock\DockFlottant.cs|            Reglages.Ecrire("dock.taille", taille);|
+integration|src\Barre\BarreDuHaut.cs|Raccourci.Touches("Win+Ctrl+V")|Raccourci.Touches("Win+A")
+integration|src\Barre\BarreDuHaut.cs|Heure = true, Action = r => Win32.Touches(Raccourci.Touches("Win+N"))|Heure = true, Action = r => { }
+integration|src\Dock\DockFlottant.cs|bool deja = revele;\n            revele = true;\n            ArmerMasque();|bool deja = revele;\n            ArmerMasque();\n            revele = true;
+integration|src\Natif\BarreReservee.cs|if (message != Win32.ABM_QUERYPOS && Annoncer != null) Annoncer();|if (Annoncer != null) Annoncer();
+integration|src\Natif\BarreReservee.cs|Envoyer(Win32.ABM_QUERYPOS, ref d);\n            d.rc = Ajuster(d.rc, bord, epaisseur);|Envoyer(Win32.ABM_QUERYPOS, ref d);\n            d.rc = Calculer(ecran, bord, epaisseur);
+regles|src\Dock\ContenuDock.cs|reste = deplace != null && !deplace.Epingle && section != GAUCHE && rang > fin;|reste = false;
+regles|src\Dock\ContenuDock.cs|var l = t.FindAll(e => e.Epingle && e.Section == GAUCHE);|var l = t.FindAll(e => e.Section == GAUCHE);
+regles|src\Dock\Agrandissement.cs|return S * (float)Math.Sin(Math.PI / 2 * b / W);|return S * b / W;
+regles|src\Dock\Agrandissement.cs|Math.Min(voulu, Math.Max(caseRepos, 128))|Math.Min(voulu, Math.Max(caseRepos, 256))
+regles|src\Dock\Agrandissement.cs|float b = Math.Max(-W, Math.Min(W, d));|float b = d;
+regles|src\Interface\Toile.cs|            }, c, 1);|            }, c, 0);
+regles|src\Interface\Toile.cs|return Borne(.5f - d) - Borne(.5f - (d + e)); }, c, e + 1);|return Borne(.5f - d) - Borne(.5f - (d + e)); }, c, 0);
+integration|src\Dock\DockFlottant.cs|float vise = survole && AgrandissementPermis ? 1 : 0;|float vise = 0;
+integration|src\Dock\DockFlottant.cs|            if (im.Tete > m.Hauteur) p.Remplir|            if (System.DateTime.MinValue.Year == 2) p.Remplir
+integration|src\Dock\DockFlottant.cs|presseIci ? .5f : 0f|0f
+integration|src\Dock\DockFlottant.cs|                if ((long)w == HSHELL_FLASH) Alerter(l);|
+integration|src\Dock\DockFlottant.cs|HAUTEUR_LANCEMENT = .625f|HAUTEUR_LANCEMENT = 0f
+integration|src\Dock\DockFlottant.cs|DUREE_MASQUER = 375f|DUREE_MASQUER = 1f
+integration|src\Dock\DockFlottant.cs|int fg = (int)Math.Floor(fondG2), fd = (int)Math.Ceiling(fondD2);|int fg = (int)Math.Floor(fondCibleG), fd = (int)Math.Ceiling(fondCibleD);
+integration|src\Dock\DockFlottant.cs|agrandissement = actif ? Theme.DockAgrandissement : 100;|agrandissement = Theme.DockAgrandissement;
+integration|src\Dock\DockFlottant.cs|if (!xCase.TryGetValue(cle, out actuel) \|\| !Visible)|if (!xCase.TryGetValue(cle, out actuel) \|\| true)
+integration|src\Interface\Volet.cs|base("Design.Ombre", false, false, true)|base("Design.Ombre", false, false, false)
+regles|src\Capsule\Activites.cs|if (pleinEcran) { p.Etat = EtatCapsule.Cachee; return p; }|
+regles|src\Capsule\FormesCapsule.cs|return new FormeCapsule(Theme.CapsuleRentreeL, Theme.CapsuleRentreeH, Theme.CapsuleRentreeHaut, Theme.CapsuleRentreeH / 2f);|return new FormeCapsule(Theme.CapsuleRentreeL, Theme.CapsuleRentreeH, Theme.CapsuleRentreeHaut, Theme.CapsuleRentreeH / 3f);
+regles|src\Capsule\FormesCapsule.cs|if (Math.Abs(Valeur - Cible) < .05f && Math.Abs(Vitesse) < .5f)|if (Math.Abs(Valeur - Cible) < 0f)
+regles|src\Capsule\FormesCapsule.cs|OUVRIR_AMORTI = .8f|OUVRIR_AMORTI = .3f
+regles|src\Interface\Toile.cs|if (refletLigne) Poser(x, y, reflet,|if (refletLigne && !refletLigne) Poser(x, y, reflet,
+regles|src\Interface\Toile.cs|var c = t < part ? Couleur.Entre(haut, milieu, t / part) : Couleur.Entre(milieu, bas, (t - part) / (1 - part));|var c = haut;
+regles|src\Interface\ImagePixels.cs|var sortie = (byte[])Pixels.Clone();|var sortie = Pixels;
+regles|src\Natif\Media.cs|if (!EnLecture \|\| Releve == DateTime.MinValue) return Position;|if (Releve == DateTime.MinValue) return Position;
+regles|src\Natif\Media.cs|            if (change != null) change();|
+maquette|src\Interface\Theme.cs|CapsuleOngletsBas = 28|CapsuleOngletsBas = 26
+integration|src\Capsule\DessinIle.cs|DeclarerZone("corps", r, ClicCorps, OuvrirMenuIle, Cible(pres.Principale));|DeclarerZone("corps", r, delegate { }, OuvrirMenuIle, Cible(pres.Principale));
+integration|src\Capsule\Ile.cs|if (vk == VK_ESCAPE) { Fermer(); return; }|if (vk == VK_ESCAPE) { return; }
+integration|src\Capsule\Ile.cs|if (msg == MessageMedia) { traite = true; MediaChange(); return IntPtr.Zero; }|if (msg == MessageMedia) { traite = true; return IntPtr.Zero; }
+integration|src\Natif\Media.cs|Ordonner(s => { var op = s.TryTogglePlayPauseAsync(); });|Ordonner(s => { });
+integration|src\Capsule\Ile.cs|if (animations && etat == EtatCapsule.Lecture && m.EnLecture) Armer(MINUTERIE_EGALISEUR, EGALISEUR_MS);|if (System.DateTime.MinValue.Year == 2) Armer(MINUTERIE_EGALISEUR, EGALISEUR_MS);
+integration|src\Capsule\Ile.cs|if (e == EtatCapsule.Cachee) { cadence.Arreter(); if (Visible) Masquer(); visee = f; ArmerTics(); return; }|if (e == EtatCapsule.Cachee) { cadence.Arreter(); visee = f; ArmerTics(); return; }
+regles|src\Capsule\Activites.cs|i < triees.Count && p.Secondaires.Count < SECONDAIRES_MAX; i++|i < triees.Count; i++
+regles|src\Capsule\Activites.cs|case Genre.Lecture: return a.Pause ? 4 : 0;|case Genre.Lecture: return 0;
+regles|src\Capsule\Activites.cs|if (alerte != null && alerte.Fin <= maintenant) alerte = null;|
+regles|src\Capsule\Activites.cs|return maintenant - depuis < PauseGardee;|return maintenant - depuis <= PauseGardee;
+regles|src\Capsule\Activites.cs|int p = (int)Math.Floor(|int p = (int)Math.Round(
+regles|src\Capsule\FormesCapsule.cs|Contraste(new Couleur((int)rr, (int)gg, (int)bb, 1f), Theme.CapsuleMilieu) < 3; i++)|Contraste(new Couleur((int)rr, (int)gg, (int)bb, 1f), Theme.CapsuleMilieu) < 1; i++)
+regles|src\Natif\PressePapiers.cs|l.Substring(0, Interface.Texte.Coupure(l, APERCU_MAX - 1)).TrimEnd() + "…"|l.Substring(0, Interface.Texte.Coupure(l, APERCU_MAX)).TrimEnd() + "…"
+regles|src\Capsule\SourcesIle.cs|>= 1000) { v /= 1000; u++; }|>= 10000) { v /= 1000; u++; }
+regles|src\Natif\Confidentialite.cs|if (c.GetState(out etat) != 0 \|\| etat != SESSION_ACTIVE) continue;|if (c.GetState(out etat) != 0) continue;
+regles|src\Natif\Applications.cs|if (EstChemin(id) && id.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return ApplicationActive.NomAffiche(id, Path.GetFileName(id));|
+integration|src\Capsule\SourcesIle.cs|if (Reglages.Entier("ile.copie", 1) == 1) EcouterCopie();|if (System.DateTime.MinValue.Year == 2) EcouterCopie();
+integration|src\Capsule\SourcesIle.cs|w.EnableRaisingEvents = true;|w.EnableRaisingEvents = false;
+integration|src\Capsule\SourcesIle.cs|if (Boutons != null) Boutons.Change += Progressions;|
+integration|src\Capsule\SourcesIle.cs|if (apercu == derniereCopie && maintenant - derniereCopieA < TimeSpan.FromSeconds(1)) return;|
+integration|src\Natif\PressePapiers.cs|if (IsClipboardFormatAvailable(Exclure) \|\| IsClipboardFormatAvailable(Ignorer)) return null;|
+integration|src\Capsule\DessinIle.cs|(teinte ?? Theme.CapsuleEgaliseur).Opacite(a * (joue ? 1 : .45f))|(teinte ?? Theme.CapsuleEgaliseur).Opacite(a)
+regles|src\Lanceur\Recherche.cs|if (cleNom.Contains(" " + cleRecherche)) return 1;|if (cleNom.Contains(" " + cleRecherche)) return 2;
+regles|src\Lanceur\Recherche.cs|if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;|
+regles|src\Lanceur\Recherche.cs|if (r < 0 \|\| !vus.Add(e.Id)) continue;|if (r < 0) continue;
+regles|src\Lanceur\Recherche.cs|foreach (var m in mots) if (!cleNom.Contains(m)) { tous = false; break; }|
+regles|src\Lanceur\Recherche.cs|return r < 0 \|\| r > 1 ? -1 : r + 3;|return r < 0 ? -1 : r + 3;
+regles|src\Lanceur\Recherche.cs|return r < 0 \|\| r > 1 ? -1 : r + 3;|return r;
+regles|src\Lanceur\Recherche.cs|if (k > 0 && cleNom[k - 1] != ' ') continue;|
+regles|src\Natif\Media.cs|public void Choisir(string cle) { choixDemande = cle; aChoisir = true; reveil.Set(); }|public void Choisir(string cle) { }
+regles|src\Natif\Media.cs|var op = s.TryChangePlaybackPositionAsync((t.StartTime + p).Ticks);|var op = s.TryChangePlaybackPositionAsync(t.StartTime.Ticks);
+regles|src\Natif\Media.cs|if (pr != null) titre = pr.Title ?? "";|if (pr != null) titre = "";
+regles|src\Lanceur\Recherche.cs|if (c != ' ' && c != '-'|if (c != ' '
+regles|src\Lanceur\Recherche.cs|(s + colonnes < grille ? s + colonnes : (liste > 0 ? grille : s))|(s + colonnes < grille ? s + colonnes : s)
+regles|src\Lanceur\Recherche.cs|(s == grille && grille > 0 ? (grille - 1) / colonnes * colonnes : s - 1)|s - 1
+regles|src\Natif\IndexWindows.cs|if (c == '\'') t.Append("''");|if (c == '\'') t.Append("'");
+regles|src\Natif\IndexWindows.cs|portee + "/AppData/%'|portee + "/AppDataX/%'
+regles|src\Natif\IndexWindows.cs| AND NOT System.ItemNameDisplay LIKE '.%'"|"
+regles|src\Natif\IndexWindows.cs| AND System.FileExtension <> '.exe'|
+regles|src\Natif\IndexWindows.cs|System.ItemUrl, System.DateModified|System.ItemPathDisplay, System.DateModified
+regles|src\Natif\IndexWindows.cs|Convert.ToDateTime(r.GetValue(2)).ToLocalTime(),|Convert.ToDateTime(r.GetValue(2)),
+regles|src\Lanceur\PanneauLanceur.cs|var noms = vu != null && vu.Length == reel.Length ? vu : reel;|var noms = vu ?? reel;
+regles|src\Lanceur\PanneauLanceur.cs|: b.Value.Quand.CompareTo(a.Value.Quand));|: a.Value.Quand.CompareTo(b.Value.Quand));
+regles|src\Lanceur\PanneauLanceur.cs|if (recherche.Length > 0) l.Add(new Ligne { Id = recherche|if (recherche.Length > 99) l.Add(new Ligne { Id = recherche
+regles|src\Lanceur\PanneauLanceur.cs|for (int i = 0; i < reglages.Count && i < REGLAGES_MAX; i++)|for (int i = 0; i < reglages.Count; i++)
+regles|src\Lanceur\PanneauLanceur.cs|Journal.Info("Lanceur : lancement de " + id);|Journal.Info("Lanceur : lancement de " + id); if (id == "") System.Diagnostics.Process.Start("shutdown.exe", "/l");
+regles|src\Lanceur\PanneauLanceur.cs|if (r >= 0 && vus.Add(d.Chemin))|if (r >= 0)
+regles|src\Lanceur\PanneauLanceur.cs|if (a[i].Id != b[i].Id \|\| a[i].Nom != b[i].Nom) return false;|if (a[i].Id != b[i].Id) return false;
+regles|src\Lanceur\PanneauLanceur.cs|if (a.Count != b.Count) return false;|if (a.Count != b.Count) return true;
+regles|src\Natif\Media.cs|vus[s ?? ""] = ++n;|vus[s ?? ""] = n;
+regles|src\Natif\Media.cs|if (i >= 0) return i;|
+regles|src\Natif\Media.cs|return courante >= 0 && courante < cles.Count ? courante : 0;|return courante >= 0 ? courante : 0;
+regles|src\Capsule\Ile.cs|if (m != null && m.Sources.Count > 1 && choisir != null)|if (m != null && m.Sources.Count > 0 && choisir != null)
+regles|src\Capsule\Ile.cs|s.Cle == m.Cle, delegate { choisir(cle); }|false, delegate { choisir(cle); }
+regles|src\Capsule\Ile.cs|(s.EnLecture ? Langue.T(" · en lecture", " · playing") : "")|""
+regles|src\Capsule\FormesCapsule.cs|Math.Max(0, Math.Min(1, (x - g) / (d - g)))|(x - g) / (d - g)
+regles|src\Dock\DockFlottant.cs|return MesuresDock.Pour(taille, cases + CASES_FIXES, (sep >= 0 ? 1 : 0) + SEPARATEURS_FIXES);|return MesuresDock.Pour(taille, cases, sep >= 0 ? 1 : 0);
+regles|src\Dock\DockFlottant.cs|                if (i == sep) { separateur = c + mesures.Separateur / 2f; c += mesures.Separateur; }|                if (i == sep && i > 0) { separateur = c + mesures.Separateur / 2f; c += mesures.Separateur; }
+
+regles|src\Natif\Applications.cs|if (EstLogiciel(id, Propriete(e, CleCible)))|if (true)
+regles|src\Natif\Applications.cs|if (c.StartsWith("::", StringComparison.Ordinal) \|\| c.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)) return true;|
+integration|src\Lanceur\PanneauLanceur.cs|int x = (e.Left + e.Right - Theme.LanceurL) / 2, y = e.Bottom - Theme.LanceurBas - Theme.LanceurH;|int x = (e.Left + e.Right - Theme.LanceurL) / 2, y = e.Bottom - Theme.LanceurH;
+integration|src\Lanceur\PanneauLanceur.cs|if (c != null) { Saisir(recherche + c);|if (System.DateTime.MinValue.Year == 2) { Saisir(recherche + c);
+integration|src\Lanceur\PanneauLanceur.cs|if (selection < apps.Count) Lancer(apps[selection].Id);|if (System.DateTime.MinValue.Year == 2) Lancer(apps[selection].Id);
+integration|src\Lanceur\PanneauLanceur.cs|if (vk == VK_ESCAPE)|if (vk == 0)
+integration|src\Lanceur\PanneauLanceur.cs|bool frais = Appliquer();|bool frais = Appliquer(); catalogue = Charger(); icones.Clear();
+integration|src\Lanceur\PanneauLanceur.cs|delegate { generation++; entreeDue = false; Win32.KillTimer(|delegate { icones.Clear(); generation++; entreeDue = false; Win32.KillTimer(
+regles|src\Capsule\FormesCapsule.cs|if (l > t * 1.5f) { l = t * 1.5f; h = l / k; }|if (l > t * 1.5f) { l = t * 1.5f; }
+regles|src\Natif\Son.cs|[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class EnumerateurAudio { }|[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class EnumerateurAudio { }\n    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class EnumerateurAudioDouble { }
+regles|src\Interface\Surface.cs|plaque = Plaque.Creer(Win32.Titre(Hwnd) + ".Verre", auFond);|plaque = null;
+regles|src\Natif\Plaque.cs|g.CornerRadius = new Vector2(rayon, rayon);|g.CornerRadius = new Vector2(0, 0);
+regles|src\Interface\Surface.cs|if (plaque != null) plaque.Masquer();|
+regles|src\Interface\Volet.cs|if (!ombre.Visible) ombre.AfficherSous(Dessous);|if (!ombre.Visible) ombre.Afficher(false);
+regles|src\Widgets\Notes.cs|if (s.Length == 0) continue;|
+regles|src\Widgets\Notes.cs|if (l.Count >= max) break;|
+regles|src\Widgets\EtatPoste.cs|double g = octets / 1073741824.0;|double g = octets / 1e9;
+regles|src\Widgets\EtatPoste.cs|double go = octets / 1e9;|double go = octets / 1073741824.0;
+regles|src\Widgets\EtatPoste.cs|return total == 0 ? 0 :|return total == 0 ? 1 :
+regles|src\Widgets\EtatPoste.cs|Math.Max(0, Math.Min(1, part))|part
+regles|src\Widgets\Calendrier.cs|int rang = ((int)jour.DayOfWeek + 6) % 7;|int rang = (int)jour.DayOfWeek;
+regles|src\Widgets\Calendrier.cs|foreach (var ligne in propres ?? new string[0])|foreach (var ligne in new string[0])
+regles|src\Widgets\Calendrier.cs|l.Sort((x, y) => x.Date.CompareTo(y.Date));|
+regles|src\Widgets\Calendrier.cs|paques([+-]\d{1,3})|paques([+]\d{1,3})
+regles|src\Natif\Capacites.cs|return d > 0 && f == 0;|return d > 0;
+regles|src\Natif\Capacites.cs|int u = s.LastIndexOf('_'); if (u > 0) s = s.Substring(0, u);|
+regles|src\Natif\Notifications.cs|if (k == null) return true;|if (k == null) return false;
+regles|src\Journal.cs|public static void Isoler(string d) { dossier = d; chemin = null; }|public static void Isoler(string d) { dossier = null; chemin = null; }
+regles|src\Natif\Notifications.cs|0x0D83063EA3B8D035UL, 0x0D83063EA3BC1035UL|0x0D83063EA3B8D036UL, 0x0D83063EA3BC1035UL
+regles|src\Natif\Notifications.cs|rappel = delegate { Timer c = calme; if (c != null) c.Change(CALME_MS, Timeout.Infinite); return 0; };|rappel = delegate { return 0; };
+regles|src\Natif\Notifications.cs|if (statut == 0) abonnements.Add(abonnement);|if (statut == 0) RtlUnsubscribeWnfStateChangeNotification(abonnement);
+regles|src\Dock\BulleDock.cs|return new RectF(b.Right - t, y, b.Right, y + t);|return new RectF(b.Right - t, b.Top, b.Right, b.Top + t);
+regles|src\Dock\BulleDock.cs|y = Theme.ApercuMarge + Theme.ApercuLegende;|y = Theme.ApercuMarge;
+regles|src\Dock\DockFlottant.cs|DUREE_AGRANDIR = 300f|DUREE_AGRANDIR = 200f
+integration|src\Barre\MenusBarre.cs|afficherIle(!ileAffichee());|afficherIle(ileAffichee());
+integration|src\Capsule\SourcesIle.cs|if (Reglages.Entier("ile.notifications", 1) == 1) notifications.Demarrer();|{ }
+integration|src\Dock\DockFlottant.cs|Desarmer(MINUTERIE_QUITTE); surBulle = true; };|Desarmer(MINUTERIE_QUITTE); };
+integration|src\Dock\BulleDock.cs|if (Fermee != null) Fermee(f);|
+integration|src\Widgets\Tableau.cs|c.Ranger(dessus == IntPtr.Zero ? HWND_BOTTOM : dessus);|c.Ranger(HWND_BOTTOM);
+regles|src\Widgets\Calendrier.cs|DayOfWeek - (int)premier + 7) % 7;|DayOfWeek + 7) % 7;
+regles|src\Widgets\Calendrier.cs|if (++col == 7 \|\| j == jours)|if (++col == 7)
+regles|src\Widgets\EtatPoste.cs|return Octets(libre) + Langue.T(" libres sur ", " free of ") + Octets(total);|return Octets(libre) + " libres";
+regles|src\Natif\Fenetres.cs|rang = Math.Min(rang, f.RangApp);|rang = Math.Min(rang, rang);
+regles|src\Dock\ContenuDock.cs|triees.Sort((a, b) => a.RangApp != b.RangApp ? a.RangApp.CompareTo(b.RangApp) : a.Arrivee.CompareTo(b.Arrivee));|triees.Sort((a, b) => a.Arrivee.CompareTo(b.Arrivee));
+regles|src\Widgets\Widget.cs|if (haut > 0 && haut + h > hauteurMax) { rang++; haut = 0; }|if (haut + h > hauteurMax) { rang++; haut = 0; }
+regles|src\Widgets\Widget.cs|places.Add(new RectF(Theme.WidgetUnite + Theme.WidgetEcart, g.H, Theme.WidgetLargeur, g.B));|places.Add(new RectF(Theme.WidgetUnite, g.H, Theme.WidgetLargeur, g.B));
+regles|src\Widgets\Widget.cs|moitieLibre = f == Format.Petit;|moitieLibre = f != Format.Grand;
+regles|src\Widgets\Widget.cs|if (Array.IndexOf(w.Formats, f) >= 0) return f;|return f;
+regles|src\Widgets\Widget.cs|if (p.Split('=')[0].Trim() != cle) l.Add(p.Trim());|l.Add(p.Trim());
+regles|src\Widgets\SoleilEtLune.cs|- Math.Cos(k * (hLever - midi)));|);
+regles|src\Widgets\SoleilEtLune.cs|if (t < lever \|\| t > coucher \|\| coucher <= lever) return -1;|if (t < lever \|\| t > coucher) return -1;
+regles|src\Natif\Meteo.cs|if (quand <= maintenant) continue;|if (quand < maintenant) continue;
+regles|src\Natif\Meteo.cs|Code = jcode != null && i < jcode.Count ? (int)Nombre(jcode[i]) : 0,|Code = (int)Nombre(jcode[i]),
+regles|src\Natif\Meteo.cs|&forecast_days=6|&forecast_days=5
+regles|src\Widgets\PhotoDuJour.cs|x0 = (v.Largeur - sx) / 2|x0 = 0
+regles|src\Widgets\Scene.cs|ys[i * SOUS + k] = z.B - h * Borne(y);|ys[i * SOUS + k] = z.B - h * y;
+regles|src\Widgets\Scene.cs|if (s.Length == 2) break;|
+regles|src\Widgets\Scene.cs|return Theme.Palette[(int)(h % (uint)Theme.Palette.Length)];|return Theme.Palette[0];
+regles|src\Widgets\Scene.cs|float g = alignement == DirectWrite.ALIGNE_CENTRE ? (r.G + r.D - l) / 2 : alignement == DirectWrite.ALIGNE_FIN ? r.D - l : r.G;|float g = r.G;
+regles|src\Widgets\Scene.cs|            Squelette(new RectF(g, cy - h / 2, g + l, cy + h / 2));|
+regles|src\Natif\Applications.cs|if (SHCreateItemFromParsingName(app, IntPtr.Zero, ref iid, out o) != 0) return id;|if (SHCreateItemFromParsingName(app, IntPtr.Zero, ref iid, out o) != 0) return app;
+regles|src\Widgets\Raccourcis.cs|if (cible.IndexOf(':') >= 0 \|\| cible.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;|if (cible.IndexOf(':') >= 0) return null;
+regles|src\Widgets\Raccourcis.cs|if (path != null) dossiers.AddRange(path.Split(';'));|
+regles|src\Widgets\Raccourcis.cs|if (cible.StartsWith("ms-settings:", StringComparison.OrdinalIgnoreCase)) return PARAMETRES;|
+regles|src\Widgets\TempsEcran.cs|heures[a.Hour] += (f - a).TotalSeconds;|heures[a.Hour] += (b - a).TotalSeconds;
+regles|src\Interface\Toile.cs|float spec = f > 0 ? f * f * f : -.45f * f * f * f;|float spec = f < 0 ? -f * f * f : .45f * f * f * f;
+regles|src\Interface\Toile.cs|a += lentille * u * u * (.3f + .7f * spec);|a += 0 * u * u * (.3f + .7f * spec);
+regles|src\Interface\Volet.cs|p.VerreLiquide(verre, rayonVerre, bande, bord.A * Theme.VerreBase, Theme.VerreEclat, Theme.VerreLentille);|p.ContourArrondi(verre, rayonVerre, bord, 1);
+regles|src\Dock\DockFlottant.cs|p.Halo(x, fond.H + m.Hauteur * .55f|p.Halo(x + 90, fond.H + m.Hauteur * .55f
+regles|src\Dock\DockFlottant.cs|p.Decouper(fond, m.Rayon);|p.LibererDecoupe();
+regles|src\Widgets\LectureEnCours.cs|m = ile == null ? EtatMedia.Aucun : ile.MediaEtat ?? EtatMedia.Aucun;|m = ile.MediaEtat ?? EtatMedia.Aucun;
+regles|src\Capsule\SourcesMachine.cs|ext == ".part" \|\| |
+regles|src\Capsule\SourcesMachine.cs|int langue = (int)((long)hkl & 0xFFFF);|int langue = (int)(((long)hkl >> 16) & 0xFFFF);
+regles|src\Capsule\DessinIle.cs|if (act.Erreur) return Theme.Rouge;|if (act.Erreur && act.Genre == Genre.Systeme) return Theme.Rouge;
+regles|src\Capsule\Activites.cs|case Genre.Progression: case Genre.Installation: return 2;|case Genre.Progression: return 2;
+regles|src\Capsule\SourcesIle.cs|case Genre.Installation: return "installation";|
+regles|src\Interface\Menu.cs|for (int k = debut; k < i; k++) if (l[k].AIcone) icone = true;|for (int k = debut; k < i; k++) if (l[k].Glyphe != null) icone = true;
+regles|src\Interface\Menu.cs|if (raccourci.EndsWith("++", StringComparison.Ordinal)) l.Add("+");|
+regles|src\Interface\Menu.cs|bool sel = (i == selection \|\| i == sousOuvert) && !e.Inactif;|bool sel = i == selection && !e.Inactif;
+regles|src\Interface\Menu.cs|var encre = e.Inactif ? Theme.Texte3 : Theme.Texte;|var encre = Theme.Texte;
+regles|src\Interface\Menu.cs|else if (e.ACocher) { if (e.Coche) p.Ecrire(COCHE|else if (e.ACocher) { p.Ecrire(COCHE
+regles|src\Interface\Menu.cs|if (enfant != null && enfant.Ouvert) { clavierDansEnfant = true;|if (enfant != null && enfant.Ouvert) { clavierDansEnfant = false;
+regles|src\Interface\Menu.cs|var racine = parent ?? this;|var racine = this;
+regles|src\Interface\Menu.cs|protected override void AvantFermeture() { FermerEnfant(); }|protected override void AvantFermeture() { }
+regles|src\Interface\Menu.cs|if (e.ADroite != null) w += Theme.ItemEcart + LargeurRaccourci(e.ADroite);|
+regles|src\Interface\Menu.cs|Inactif = elements == null \|\| elements.Count == 0 };|Inactif = elements == null };
+regles|src\Interface\Volet.cs|AvantFermeture();|
+regles|src\Interface\Menu.cs|int x = X + Largeur - Theme.SousMenuChevauchement;|int x = X + Largeur;
+regles|src\Interface\Menu.cs|Y + (int)Math.Round(ligne.H) - Theme.MenuMarge|Y + (int)Math.Round(ligne.H)
+regles|src\Interface\Menu.cs|var b = new RectF(x - l, cy - Theme.ToucheH / 2f, x, cy + Theme.ToucheH / 2f);|var b = new RectF(x - l, cy - Theme.ToucheH, x, cy + Theme.ToucheH);
+regles|src\Interface\Menu.cs|if (vk == GAUCHE \|\| vk == ECHAP) { FermerEnfant(); Redessiner(); return; }|if (vk == ECHAP \|\| vk == GAUCHE + 1000) { FermerEnfant(); Redessiner(); return; }
+regles|src\Capsule\SourcesIle.cs|if (octets < 1000) return octets + (octets > 1 ? Langue.T(" octets", " bytes") : Langue.T(" octet", " byte"));|
+regles|src\Capsule\SourcesIle.cs|while (u < unites.Length - 1 && Math.Round(v, v >= 10 ? 0 : 1) >= 1000)|while (u < unites.Length - 1 && v >= 1000)
+regles|src\Natif\Meteo.cs|is_day,precipitation_probability"|is_day"
+regles|src\Natif\Meteo.cs|h.ContainsKey("precipitation_probability") ? (IList)h["precipitation_probability"] : null|(IList)h["precipitation_probability"]
+regles|src\Natif\Meteo.cs|pluie != null && i < pluie.Count && pluie[i] != null ?|pluie != null && pluie[i] != null ?
+regles|src\Widgets\MeteoDuJour.cs|if (i == 0 \|\| icones[i] != icones[i - 1]) l.Add(i);|l.Add(i);
+regles|src\Widgets\MeteoDuJour.cs|if (manque > 0) { bas -= manque / 2; haut += manque / 2; }|if (manque > 0) { haut += manque; }
+regles|src\Widgets\MeteoDuJour.cs|(float)((t - 5) / 10)|(float)((t - 5) / 20)
+regles|src\Natif\Coeurs.cs|c[i] = dt <= 0 ? 0 :|c[i] = dt < 0 ? 0 :
+regles|src\Natif\Coeurs.cs|Math.Max(0, Math.Min(1, 1 - di / (float)dt))|1 - di / (float)dt
+regles|src\Widgets\Activite.cs|return c < .5f ?|return c < .25f ?
+regles|src\Widgets\Activite.cs|if (hc <= lc * 3.2f) break;|if (hc <= lc * 100f) break;
+regles|src\Widgets\Activite.cs|int c = Math.Max(1, (n + r - 1) / r);|int c = (n + r - 1) / r;
+regles|src\Widgets\Agenda.cs|if (e.JourneeEntiere) continue;\n                double d = (e.Debut - jour)|double d = (e.Debut - jour)
+regles|src\Widgets\Agenda.cs|Math.Floor(Math.Max(0, d))|Math.Floor(d)
+regles|src\Widgets\Agenda.cs|Math.Ceiling(Math.Min(24, f))|Math.Ceiling(f)
+regles|src\Widgets\CalendrierDuMois.cs|TotalMinutes / 1440.0|TotalMinutes / 1400.0
+regles|src\Widgets\Rappels.cs|/ total >= GRAIN_MIN|/ total >= 0
+regles|src\Widgets\Rappels.cs|return total > 0 &&|return
+regles|src\Widgets\Fichiers.cs|if (m >= semaine) return .15f;|
+regles|src\Widgets\Fichiers.cs|Math.Max(0, age.TotalMinutes)|age.TotalMinutes
+regles|src\Widgets\Courriels.cs|recu.Date != maintenant.Date \|\| recu > maintenant|recu.Date != maintenant.Date
+regles|src\Widgets\Courriels.cs|return (float)(recu.TimeOfDay.TotalMinutes / 1440.0);|return (float)(recu.TimeOfDay.TotalHours / 24.0 * .9);
+regles|src\Widgets\Tableau.cs|if (droite ? g < milieu : d > milieu) return 0;|
+regles|src\Widgets\Tableau.cs|i.Bottom <= haut \|\| |
+regles|src\Widgets\Tableau.cs|r = droite ? ecran.Right - bord : bord - ecran.Left;|r = droite ? ecran.Right - bord : bord;
+regles|src\Widgets\Tableau.cs|bord = droite ? Math.Min(bord, i.Left) : Math.Max(bord, i.Right);|bord = droite ? Math.Max(bord, i.Left) : Math.Max(bord, i.Right);
+regles|src\Widgets\Tableau.cs|if (a.Count != b.Count) return false;|
+regles|src\Widgets\Tableau.cs|if (!a[i].Equals(b[i])) return false;|if (a[i].Left != b[i].Left) return false;
+integration|src\Widgets\Tableau.cs|icones = IconesBureau.Lire();|icones = new List<Win32.RECT>();
+regles|src\Widgets\DebitReseau.cs|public static string Debit(double octets) { return Bits(octets * 8); }|public static string Debit(double octets) { return Bits(octets); }
+regles|src\Widgets\DebitReseau.cs|b = Math.Max(0, b);|
+regles|src\Widgets\DebitReseau.cs|if (b >= 999.5e6)|if (b >= 1e9)
+regles|src\Widgets\DebitReseau.cs|b < 9.95e6 ? "0.0" : "0"|b < 9.95e7 ? "0.0" : "0"
+regles|src\Widgets\DebitReseau.cs|if (b >= 999.5) return|if (b >= 1000) return
+regles|src\Widgets\DebitReseau.cs|adresse.Length > 0 && l.Length > 0 ? adresse + " · " + l : adresse + l|adresse + " · " + l
+regles|src\Dock\DockFlottant.cs|const int CASES_FIXES = 1, SEPARATEURS_FIXES = 0;|const int CASES_FIXES = 0, SEPARATEURS_FIXES = 0;
+regles|src\Dock\DockFlottant.cs|float c = mesures.Marge + mesures.Case; separateur = -1;|float c = mesures.Marge; separateur = -1;
+regles|src\Dock\DockFlottant.cs|            fin = c;|            fin = c + mesures.Separateur;
+integration|src\Dock\DockFlottant.cs|float corbeilleX = Glisser(CORBEILLE, bg + m.Marge, k, vus, ref bouge);|float corbeilleX = Glisser(CORBEILLE, bg + finRepos, k, vus, ref bouge);
+regles|src\Natif\CorbeilleWindows.cs|if (d.DriveType != DriveType.Fixed \|\| !d.IsReady) continue;|if (d.DriveType == DriveType.Fixed) continue;
+regles|src\Natif\CorbeilleWindows.cs|bool ok = SHQueryRecycleBin(null, ref q) == 0;|bool ok = SHQueryRecycleBin(null, ref q) != 0;
+# Direction (composition, île, menus, widgets « instruments ») : chaque règle neuve et son défaut.
+regles|src\Widgets\Tableau.cs|"poste", "reseau", "fichiers", "tempsecran"|"poste", "activite", "reseau", "fichiers", "tempsecran"
+regles|src\Widgets\Tableau.cs|OrigineFormats = "meteo=G"|OrigineFormats = "meteo=M"
+regles|src\Natif\BureauxVirtuels.cs|if (ids == null \|\| ids.Length < 16) { courant = 0;|if (ids == null \|\| ids.Length < 16) { courant = -1;
+regles|src\Capsule\Ile.cs|if (m.PeutSuivant) l.Add(|if (!m.PeutSuivant) l.Add(
+regles|src\Barre\MenusBarre.cs|ElementMenu.Sous("Design", "\uE7F4", sousMenuDesign),|ElementMenu.Sous("Réglages", "\uE7F4", sousMenuDesign),
+regles|src\Widgets\Progression.cs|int decalage = ((int)new DateTime(jour.Year, 1, 1).DayOfWeek + 6) % 7;|int decalage = (int)new DateTime(jour.Year, 1, 1).DayOfWeek;
+regles|src\Widgets\CompteARebours.cs|for (int i = x.Length - 1; i >= 0; i--) x[i] = Math.Min(x[i], d - (x.Length - 1 - i) * ecart);|
+regles|src\Widgets\CompteARebours.cs|(float)(Math.Log(2 + jours[i]) / max)|(float)((2 + jours[i]) / Math.Exp(max))
+regles|src\Widgets\Palette.cs|l[i] = minimum + (somme|l[i] = (somme
+regles|src\Widgets\AppsGourmandes.cs|if (z.D - z.G >= z.B - z.H)|if (z.D - z.G < z.B - z.H)
+regles|src\Widgets\NotificationsDuJour.cs|TotalMinutes) <= 7.5)|TotalMinutes) <= 1)
+regles|src\Natif\Peripheriques.cs|if (n.Contains("casque") \|\| |if (
+regles|src\Widgets\Appareils.cs|pourcent < 20 ? Theme.Jaune|pourcent <= 20 ? Theme.Jaune
+regles|src\Widgets\Raccourcis.cs|if (page.StartsWith("display")) return "\uE7F4";|
+regles|src\Widgets\Calculs.cs|Math.Abs(v) >= 1 ? 2 :|Math.Abs(v) >= 1 ? 3 :
+regles|src\Widgets\Horloge.cs|return astre ? t >= lever && t < coucher|return astre ? t > lever && t < coucher
+regles|src\Widgets\Horloge.cs|if (t < lever) return |if (t > lever) return 
+regles|src\Widgets\Scene.cs|bool cote = bouton != null && z.D - z.G - lb - 12 >= Largeur(titre, pt);|bool cote = bouton != null;
+regles|src\Widgets\Scene.cs|P.RemplirArrondi(r, Math.Min(6, (r.B - r.H) / 2), teinte.Opacite(force));|P.RemplirArrondi(r, Math.Min(6, (r.B - r.H) / 2), Theme.WidgetSquelette);
+regles|src\Widgets\LectureEnCours.cs|Action basculer = ile == null ? null : (Action)ile.MediaBasculer|Action basculer = (Action)ile.MediaBasculer
+regles|outils\planche.ps1|-PassThru -Wait -WindowStyle Hidden|-PassThru -Wait
+regles|src\Widgets\Veille.cs|("notepad.exe", "\"" + chemin + "\"") { UseShellExecute = true }|("notepad.exe", "\"" + chemin + "\"") { UseShellExecute = false }
+regles|src\Natif\BannieresWindows.cs|if (enabled is int && (int)enabled == 0) return false;|
+regles|src\Natif\BannieresWindows.cs|if (showBanner is int && (int)showBanner == 0) return false;|
+regles|src\Natif\BannieresWindows.cs|if (!(b is int && (int)b == 0)) continue;|
+regles|src\Natif\BannieresWindows.cs|if (o.Value == ABSENTE)|if (o.Value != null)
+regles|src\Natif\BannieresWindows.cs|if (!File.Exists(fichier)) return;|if (!File.Exists(fichier) \|\| origines != null) return;
+regles|src\Natif\BannieresWindows.cs|if (s.ValueCount > 0) l.Add(c);|l.Add(c);
+regles|src\Natif\BannieresWindows.cs|if (!actives \|\| origines.ContainsKey(application)) return;|if (origines.ContainsKey(application)) return;
+regles|src\Interface\Tranches.cs|string s = signature + "\|" + bord + "\|" + h;|string s = signature + "\|" + bord;
+regles|src\Interface\Tranches.cs|if (s != this.signature \|\| reference == null)|if (reference == null)
+regles|src\Interface\Toile.cs|d[x] = s[x - droite + bord + 1];|d[x] = s[x - droite + bord];
+regles|src\Interface\Tranches.cs|return (int)Math.Ceiling(marge + Math.Max(rayon, hauteurForme / 2)) + 4;|return (int)Math.Ceiling(marge) + 2;
+regles|src\Widgets\Placement.cs|if (d >= meilleure \|\||if (d < 0 \|\|
+regles|src\Widgets\Placement.cs|if (Touche(x, y, l, h, o, 0)) return false;|if (Touche(x, y, l, h, o, e)) return false;
+regles|src\Widgets\Placement.cs|if (y < zone.Top + marge \|\| y + h > zone.Bottom - marge) continue;|if (y < zone.Top - 100000) continue;
+regles|src\Widgets\Placement.cs|Math.Min(r.Left, zone.Right - marge - l)|r.Left
+regles|src\Widgets\Placement.cs|ecart = seuil + 1;|ecart = seuil * 4;
+regles|src\Widgets\Placement.cs|(int)Math.Round(fraction * (double)course / Echelle)|(int)(fraction * (double)course / Echelle)
+regles|src\Widgets\Placement.cs|\|\| fy > Echelle|\|\| false
+regles|src\Widgets\Placement.cs|poses.Add(r[i]);|poses.Add(v);
+regles|src\Widgets\GalerieWidgets.cs|if (x > 0 && x + l > largeur)|if (x > 0 && x + l > largeur + 400)
+regles|src\Widgets\GalerieWidgets.cs|rangee = Math.Max(rangee, h + PIED);|rangee = Math.Max(rangee, h);
+regles|src\Widgets\GalerieWidgets.cs|                y += RUBRIQUE;|
+regles|src\Widgets\GalerieWidgets.cs|return Math.Max(0, Math.Min(defile, contenu - vue));|return Math.Max(0, defile);
+regles|src\Widgets\GalerieWidgets.cs|return Math.Max(0, Math.Min(defile, contenu - vue));|return Math.Min(defile, contenu - vue);
+regles|src\Widgets\GalerieWidgets.cs|return dansZone && !dansGalerie;|return dansZone;
+regles|src\Widgets\GalerieWidgets.cs|y >= zone.Top && y < zone.Bottom;|y >= zone.Top;
+regles|src\Widgets\GalerieWidgets.cs|Apercu = new RectF(x, y, x + l, y + h)|Apercu = new RectF(x, y, x + l, y + l)
+regles|src\Widgets\Catalogue.cs|if (w != null && ranges.Add(k)) membres.Add(w);|if (w != null) membres.Add(w);
+regles|src\Widgets\Catalogue.cs|if (autres.Count > 0) l.Add(|if (autres.Count > 99) l.Add(
+regles|src\Interface\Toile.cs|l = Math.Min(l, Largeur - x); h = Math.Min(h, Hauteur - y);|
+regles|src\Interface\Toile.cs|if (x < 0) { l += x; x = 0; }|
+# Accent de Windows : teintes dérivées, suivi à chaud, aucun bleu figé.
+regles|src\Interface\Theme.cs|accent = b; accentHaut = haut;|accent = b; accentHaut = b;
+regles|src\Interface\Theme.cs|var clair = palette[CouleurAccent.CLAIR3];|var clair = palette[CouleurAccent.CLAIR2];
+regles|src\Interface\Theme.cs|get { return accent.Opacite(.55f); }|get { return new Couleur(0x3D, 0x8B, 0xFF, .55f); }
+regles|src\Interface\Surface.cs|if (Interlocked.Exchange(ref relectureEnRoute, 1) == 1) return;|Interlocked.Exchange(ref relectureEnRoute, 1);
+regles|src\Interface\Surface.cs|{ Interlocked.Exchange(ref relectureEnRoute, 0); SuivreTransparence|{ SuivreTransparence
+regles|src\Interface\Surface.cs|static Surface() { CouleurAccent.Change += DemanderRelecture; CouleurAccent.Suivre();|static Surface() { CouleurAccent.Suivre();
+regles|src\Interface\Surface.cs|static Surface() { CouleurAccent.Change += DemanderRelecture; CouleurAccent.Suivre();|static Surface() { CouleurAccent.Change += DemanderRelecture;
+regles|src\Interface\Surface.cs|if (s.Visible) { s.Redessiner(); n++; }|if (s.Visible) { n++; }
+regles|src\Natif\CouleurAccent.cs|UIColorType.AccentDark3, UIColorType.AccentDark2,|UIColorType.AccentDark2, UIColorType.AccentDark3,
+regles|src\Natif\CouleurAccent.cs|int o = (6 - j) * 4;|int o = j * 4;
+regles|src\Natif\CouleurAccent.cs|if (v == null \|\| v.Length < 28) return null;|if (v == null) return null;
+regles|src\Natif\CouleurAccent.cs|if (veille != null) return;|
+regles|src\Natif\VeilleRegistre.cs|delegate { if (Armer()) signaler(); }|delegate { signaler(); }
+regles|src\Natif\VeilleRegistre.cs|(valeurs ? REG_NOTIFY_CHANGE_LAST_SET : 0)|REG_NOTIFY_CHANGE_LAST_SET
+regles|src\Natif\VeilleRegistre.cs|new IntPtr(unchecked((int)racine))|new IntPtr(unchecked((int)0x80000001))
+regles|src\Natif\BannieresWindows.cs|delegate { Thread.Sleep(50); Balayer(); }|delegate { }
+regles|src\Natif\VeilleRegistre.cs|if (attente.Unregister(fin)) fin.WaitOne(2000);|GC.KeepAlive(fin);
+regles|src\Natif\VeilleRegistre.cs|public bool Active { get { return cle != IntPtr.Zero; } }|public bool Active { get { return true; } }
+regles|src\Interface\Menu.cs|new[] { Theme.MenuSelectionHaut, Theme.Accent }, new[] { 0f, 1f });|new[] { Theme.MenuSelectionHaut, new Couleur(0x3D, 0x8B, 0xFF, 1f) }, new[] { 0f, 1f });
+regles|src\Capsule\FormesCapsule.cs|if (img == null) return null;|if (img == null) return Theme.CapsuleEgaliseur;
+regles|src\Interface\Theme.cs|reglageFond = Couleur.Entre(ReglageGris, b, .25f);|reglageFond = ReglageGris;
+# Arrêt, boîte d'arrêt au clavier, lecture à part, voie unique de lancement.
+regles|src\Natif\Alimentation.cs|SHUTDOWN_POWEROFF \| (hybride ? SHUTDOWN_HYBRID : 0);|SHUTDOWN_POWEROFF \| SHUTDOWN_HYBRID;
+regles|src\Natif\Alimentation.cs|return d \| (rouvrir ? SHUTDOWN_RESTARTAPPS : 0);|return d;
+regles|src\Natif\Alimentation.cs|if (choix == Arret.Redemarrer) d = SHUTDOWN_RESTART;|if (choix == Arret.Redemarrer) d = SHUTDOWN_RESTART \| (hybride ? SHUTDOWN_HYBRID : 0);
+regles|src\Natif\Alimentation.cs|else return 0;|else d = 0;
+regles|src\Barre\BoiteArret.cs|choisie = Math.Max(0, choisie - 1);|choisie = (choisie + 2) % Tuiles.Length;
+regles|src\Barre\BoiteArret.cs|choisie = (choisie + 1) % Tuiles.Length;|choisie = Math.Min(Tuiles.Length - 1, choisie + 1);
+regles|src\Barre\BoiteArret.cs|else if (vk == 0x27 \|\| vk == 0x09)|else if (vk == 0x27)
+regles|src\Barre\BoiteArret.cs|else if (vk == 0x20) { rouvrir = !rouvrir;|else if (vk == 0x20) { rouvrir = false;
+regles|src\Barre\BoiteArret.cs|choisie = 2; rouvrir = true;|choisie = 2;
+regles|src\Barre\BoiteArret.cs|if (vk == 0x1B) Fermer();|if (vk == 0x1B) Choisir(Tuiles[choisie]);
+regles|src\Natif\LectureAPart.cs|if (fini) return;\n                if (enCours) { redemandee = true; return; }\n                if (calmeMs|if (fini) return;\n                if (enCours) { return; }\n                if (calmeMs
+regles|src\Natif\LectureAPart.cs|encore = redemandee && !fini;|encore = redemandee && fini;
+regles|src\Natif\LectureAPart.cs|if (lu) { resultat = r; pret = true; }|resultat = r; pret = true;
+regles|src\Natif\LectureAPart.cs|pret = false;\n                return true;|return true;
+regles|src\Natif\LectureAPart.cs|if (lu) Win32.PostMessage|Win32.PostMessage
+regles|src\Natif\LectureAPart.cs|calme.Change(calmeMs, Timeout.Infinite);|ThreadPool.QueueUserWorkItem(delegate { Lancer(); });
+regles|src\Barre\MenusBarre.cs|Lancement.Ouvrir(new ProcessStartInfo(cible) { UseShellExecute = true }, Langue.T("Ouverture de ", "Opening ") + cible);|using (System.Diagnostics.Process.Start(new ProcessStartInfo(cible) { UseShellExecute = true })) { }
+# Rang des cartes en bloc.
+regles|src\Widgets\Tableau.cs|                else if (montree(h)) return false;|
+regles|src\Widgets\Tableau.cs|else if (montree(h)) return false;|else return false;
+regles|src\Widgets\Tableau.cs|h != IntPtr.Zero && vues.Count < bloc.Count && croisees.Add(h);|h != IntPtr.Zero && croisees.Add(h);
+regles|src\Widgets\Tableau.cs|return vues.Count == bloc.Count;|return vues.Count > 0;
+regles|src\Widgets\Tableau.cs|if (bureau == IntPtr.Zero) return false;\n            var vues|if (bureau == IntPtr.Zero) return true;\n            var vues
+# Volet et ombre déplacés en une transaction.
+regles|src\Interface\Surface.cs|for (int i = 0; i < s.Length && lot != IntPtr.Zero; i++)|for (int i = 1; i < s.Length && lot != IntPtr.Zero; i++)
+regles|src\Interface\Volet.cs|new[] { x - m, x }, new[] { y - m, y });|new[] { x - m, x }, new[] { y - m, y - m });
+regles|src\Interface\Surface.cs|posee = new Win32.POINT { X = x, Y = y };\n            if (plaque != null) plaque.Deplacer(x, y);|posee = new Win32.POINT { X = x, Y = y };
+# Dock : surfaces du système écartées comme dans la barre des tâches.
+integration|src\Natif\Fenetres.cs|RegleDeBase(h) && DApplicationDeBureau(h);|RegleDeBase(h) && true;
+regles|src\Natif\Fenetres.cs|if (x != h) return true; trouvee = true; return false;|trouvee = true; return false;
+regles|src\Natif\Fenetres.cs|if (x != h) return true; trouvee = true; return false;|if (x != h) return true; return false;
+# Lanceur : tuiles dossiers du menu Démarrer.
+regles|src\Lanceur\Recherche.cs|Alphabetique(g).Count < DOSSIER_MIN|Alphabetique(g).Count < 1
+regles|src\Lanceur\Recherche.cs|                if (!faits.Add(e.Dossier)) continue;\n|
+regles|src\Lanceur\Recherche.cs|            return Alphabetique(l);|            return l;
+regles|src\Lanceur\Recherche.cs|{ Membres = Alphabetique(g) }|{ Membres = g }
+regles|src\Lanceur\Recherche.cs|var groupes = new Dictionary<string, List<EntreeLanceur>>(StringComparer.OrdinalIgnoreCase);|var groupes = new Dictionary<string, List<EntreeLanceur>>();
+regles|src\Lanceur\PanneauLanceur.cs|j < MINIATURES; j++) l.Add|j < 1; j++) l.Add
+regles|src\Lanceur\PanneauLanceur.cs|new EntreeLanceur(a.Id, a.Nom, a.Dossier ?? "")|new EntreeLanceur(a.Id, a.Nom)
+regles|src\Natif\Applications.cs|Dossier = NomDeDossier(Propriete(e, CleSuite))|Dossier = null
+regles|src\Natif\Applications.cs|            suite = suite.Trim();\n|
+regles|src\Natif\Applications.cs|return suite.Length == 0 ? null : suite;|return suite;
+integration|src\Lanceur\PanneauLanceur.cs|                if (dossier != null) { FermerDossier(); return; }\n|
+integration|src\Lanceur\PanneauLanceur.cs|DeclarerZone(cle, visible, delegate { if (choisieTuile.EstDossier) OuvrirDossier(choisieTuile); else Lancer(choisieTuile.Id); }, null);|DeclarerZone(cle, visible, delegate { Lancer(choisieTuile.Id); }, null);
+integration|src\Lanceur\PanneauLanceur.cs|DeclarerZone("retour", ZoneVisible(retour), delegate { FermerDossier(); }, null);|DeclarerZone("retour", ZoneVisible(retour), delegate { }, null);
+regles|src\Dock\CentreAgrandi.cs|if (saut) Libre = true;|if (saut) { X = curseur; Vitesse = 0; }
+regles|src\Dock\CentreAgrandi.cs|f = (float)Math.Exp(-OMEGA * t);|f = (float)Math.Exp(-OMEGA * t * .2f);
+regles|src\Dock\CentreAgrandi.cs|rentree ? Math.Abs(curseur - X) > 1f|rentree ? false
+regles|src\Dock\CentreAgrandi.cs|Math.Abs(curseur - precedent) > portee|Math.Abs(curseur - precedent) > portee * 100
+regles|src\Dock\CentreAgrandi.cs|if (ampleur <= 0) { X = curseur;|if (ampleur < 0) { X = curseur;
+regles|src\Dock\DockFlottant.cs|return Math.Max((int)Math.Round(basDock), basEcran);|return (int)Math.Round(basDock);
+regles|src\Interface\Surface.cs|return !posee.HasValue \|\| posee.Value.X != x \|\| posee.Value.Y != y;|return true;
+regles|src\Interface\Surface.cs| \|\| posee.Value.Y != y;|;
+integration|src\Dock\DockFlottant.cs|return Math.Max((int)Math.Round(basDock), basEcran);|return (int)Math.Round(basDock);
+regles|src\Interface\Surface.cs|if (tailleChange) { if (enDessin) imageARefaire = true; else PreparerImage(); }|if (tailleChange) PreparerImage();
+regles|src\Interface\Surface.cs|if (enDessin) { redessinDu = true; return; }|
+regles|src\Interface\Surface.cs|            if (image == IntPtr.Zero)\n            {|            if (image == IntPtr.Zero && System.DateTime.MinValue.Year == 2)\n            {
+integration|src\Capsule\SourcesIle.cs|durables.ContainsKey(cle) \|\| !Fenetres.DeLaBarre(h)) return;|durables.ContainsKey(cle)) return;
+integration|src\Barre\BarreDuHaut.cs|Action = r => MenusBarre.Ouvrir("ms-availablenetworks:")|Action = r => Win32.Touches(Raccourci.Touches("Win+A"))
+regles|src\Journal.cs|File.Move(chemin, precedent);|File.Delete(chemin);
+regles|src\Dock\ContenuDock.cs|if (apercuDe == null) return Bascule.Montrer;|
+regles|src\Dock\ContenuDock.cs|if (survole == apercuDe) return Bascule.Garder;|
+regles|src\Dock\ContenuDock.cs|if (corbeille \|\| survole != null) return Bascule.Differer;|if (survole != null) return Bascule.Differer;
+integration|src\Dock\DockFlottant.cs|if (b == ContenuDock.Bascule.Differer) { Armer(MINUTERIE_BASCULE, Menu.DELAI_BASCULE); return; }|
+integration|src\Dock\DockFlottant.cs|if (b == ContenuDock.Bascule.Garder) { Desarmer(MINUTERIE_BULLE); return; }|
+integration|src\Dock\DockFlottant.cs|if (id == MINUTERIE_BASCULE) { MontrerSurvol(); return; }|if (id == MINUTERIE_BASCULE) { return; }
+regles|src\Natif\Alimentation.cs|LayoutKind.Sequential, Pack = 4)] public struct PRIVILEGES|LayoutKind.Sequential)] public struct PRIVILEGES
+regles|src\Journal.cs|if (e != null) e(titre, detail);|
+regles|src\Natif\CorbeilleWindows.cs|r != unchecked((int)0x800704C7) && |
+regles|src\Natif\Reseau.cs|return connuAvant && avant != apres;|return avant != apres;
+regles|src\Capsule\Ile.cs|return lectureMontree \|\| sessionPresente ? Onglet.Musique : Onglet.Activites;|return lectureMontree ? Onglet.Musique : Onglet.Activites;
+regles|src\Capsule\Activites.cs|if (a == null \|\| a.Genre == Genre.Copie) return false;|if (a == null) return false;
+regles|src\Capsule\Activites.cs|return a.Ouvrir != null \|\| a.Genre == Genre.Notification \|\| a.Genre == Genre.Systeme;|return a.Ouvrir != null \|\| a.Genre == Genre.Notification;
+regles|src\Capsule\Activites.cs|recents.RemoveAll(r => r.Genre == a.Genre && r.Titre == a.Titre && r.Detail == a.Detail);|
+regles|src\Capsule\Activites.cs|recents.Insert(0, a);|recents.Add(a);
+regles|src\Capsule\Activites.cs|if (recents.Count > RECENTS_MAX) recents.RemoveRange(RECENTS_MAX, recents.Count - RECENTS_MAX);|
+regles|src\Capsule\Activites.cs|return Math.Max(0, Math.Min(voulu, n - lignes));|return Math.Max(0, voulu);
+regles|src\Capsule\Activites.cs|if (debut.Date == maintenant.Date.AddDays(-1)) return Langue.T("hier", "yesterday");|
+regles|src\Capsule\Activites.cs|var l = Trier(durables);|var l = new List<Activite>();
+regles|src\Capsule\Ile.cs|if (recents > 0)|if (recents > 1)
+integration|src\Capsule\SourcesIle.cs|Activites.Retenir(recents, a);|
+integration|src\Capsule\Ile.cs|if (defile + i < liste.Count && sources.Oublier(liste[defile + i])) { Appliquer(); Redessiner(); }|
+regles|src\Natif\Logitech.cs|TimeSpan.FromDays(7);|TimeSpan.FromDays(8);
+regles|src\Natif\Logitech.cs|Recepteur = !cle.EndsWith("#255")|Recepteur = true
+regles|src\Natif\Logitech.cs|if (c.Length != 6 \|\| c[1].Length == 0 \|\||if (c.Length != 6 \|\|
+regles|src\Capsule\SourcesAppareils.cs|if (avant != null && !connu && Permis(|if (!connu && Permis(
+regles|src\Capsule\SourcesAppareils.cs|maintenant - t < RepitConnexion) return false;|maintenant - t < TimeSpan.Zero) return false;
+regles|src\Capsule\SourcesAppareils.cs|if (p.Genre != GenreAppareil.Casque && p.Genre != GenreAppareil.Enceinte|if (p.Genre == GenreAppareil.Ecran && p.Genre != GenreAppareil.Enceinte
+regles|src\Capsule\SourcesAppareils.cs|if (p.EnCharge) continue;|
+regles|src\Capsule\SourcesAppareils.cs|faibles.Sort((x, y) => y.Key.CompareTo(x.Key));|
+regles|src\Capsule\SourcesAppareils.cs|Annonce(p, Langue.T("Batterie faible", "Low battery"), detail, true, seuil <= 10)|Annonce(p, Langue.T("Batterie faible", "Low battery"), detail, true, seuil < 10)
+regles|src\Capsule\SourcesAppareils.cs|if (p.Genre == GenreAppareil.Poste \|\| p.Genre == GenreAppareil.Ecran) continue;|if (p.Genre == GenreAppareil.Poste) continue;
+regles|src\Capsule\SourcesAppareils.cs|else if (connu && a.EnCharge && a.Pourcent < 100 && p.Pourcent >= 100)|else if (connu && a.Pourcent < 100 && p.Pourcent >= 100)
+regles|src\Natif\EcouteLogitech.cs|return (b[4] & 0x40) == 0;|return true;
+regles|src\Natif\EcouteLogitech.cs|(b[3] & 0x0F) == 0) return true;|(b[3] & 0x0F) >= 0) return true;
+regles|src\Capsule\Activites.cs|triees.RemoveAll(a => a.Discrete \|\| a.Des > maintenant);|triees.RemoveAll(a => a.Des > maintenant);
+regles|src\Natif\Son.cs|return volume.SetMute(muet, ref contexte) >= 0;|return true;
+integration|src\Capsule\SourcesMachine.cs|bool couper = !micro.Muet;|bool couper = micro.Muet;
+integration|src\Capsule\SourcesMachine.cs|Discrete = true, Glyphe|Discrete = false, Glyphe
+integration|src\Capsule\SourcesMachine.cs|Ouvrir = BasculerMicro|Ouvrir = null
+# Cibles déplacées, navigation, texte et enregistrements
+regles|src\Interface\Surface.cs|&& Equals(z.Cible, depart.Cible) &&|&&
+regles|src\Interface\Surface.cs|case Win32.WM_CAPTURECHANGED: s.appuyee = null; break;|case Win32.WM_CAPTURECHANGED: break;
+regles|src\Interface\Texte.cs|var d = Debuts(t);\n            return t.Substring(0, d[d.Length - 1]);|var d = StringInfo.ParseCombiningCharacters(t);\n            return t.Substring(0, d[d.Length - 1]);
+regles|src\Interface\Pinceau.cs|if (largeur <= 0 \|\| Largeur("…", p) > largeur) return "";|
+regles|src\Lanceur\PanneauLanceur.cs|if (a[i].Dossier != b[i].Dossier \|\| a[i].Mots != b[i].Mots) return false;|
+regles|src\Lanceur\PanneauLanceur.cs|if (Identite(i) == choix)|if (i == 0)
+regles|src\Lanceur\PanneauLanceur.cs|if (suivreChoix && selection >= 0)|if (suivreChoix && selection < -100)
+regles|src\Widgets\GalerieWidgets.cs|if (vk == 0x0D && !SurLeBureau(w)) Ajouter(w);|if (vk == 0x01 && !SurLeBureau(w)) Ajouter(w);
+regles|src\Widgets\GalerieWidgets.cs| + " " + categorie, cle)| + " " + categorie.Substring(0, 0), cle)
+regles|src\Widgets\Rappels.cs| \|\| l[ligne] != attendu|
+regles|src\Sauvegarde.cs|if (!creation && File.Exists(chemin))|if (File.Exists(chemin))
+regles|src\Sauvegarde.cs|if (cree) File.Delete(provisoire);|if (cree) GC.KeepAlive(provisoire);
+regles|src\Sauvegarde.cs|File.Delete(provisoire);\n                throw;|throw;
+regles|src\Sauvegarde.cs|if (i == PAUSES.Length \|\| !Passager(e)) throw;|if (Passager(e) \|\| !Passager(e)) throw;
+regles|src\Sauvegarde.cs|return c == 2 \|\| c == 32 \|\||return c == 2 \|\| c == 5 \|\| c == 32 \|\|
+regles|src\Sauvegarde.cs|c == 32 \|\| c == 33 \|\| c == 1175 \|\||c == 32 \|\| c == 33 \|\|
+regles|src\Sauvegarde.cs|if (existait && !File.Exists(chemin)) throw|if (false) throw
+regles|src\Sauvegarde.cs|new UTF8Encoding(signature, true)|new UTF8Encoding(signature, false)
+regles|src\Interface\Cadence.cs|if (active \|\| fin) return;|if (active) return;
+regles|src\Natif\Outlook.cs|b.NonLus += x.NonLus;|b.NonLus = x.NonLus;
+regles|src\Natif\Outlook.cs|q.Recu.CompareTo(p.Recu)|p.Recu.CompareTo(q.Recu)
+regles|src\Natif\Outlook.cs|b.Derniers.RemoveRange(max, b.Derniers.Count - max)|b.Derniers.RemoveRange(max, 0)
+regles|src\Interface\Cadence.cs|if (fin) return;\n            fin = true;|fin = true;
+regles|src\Interface\Pinceau.cs|if (garderFin) return FinDeSaisie(t, p, largeur, d);|
+regles|src\Widgets\GalerieWidgets.cs|choix = Voisine(tuiles, choix, vk == 0x26 ? -1 : 1);|choix = 0;
+regles|src\Dock\DockFlottant.cs|cache = true; if (cadence != null) cadence.Arreter();|cache = true;
+regles|src\Dock\DockFlottant.cs|if (cache \|\| cadence == null \|\| cadence.Active) return;|if (cadence == null \|\| cadence.Active) return;
+regles|src\Natif\BannieresWindows.cs|if (!Enregistrer())|if (!Enregistrer() && nouvelles.Count == 0)
+regles|src\Widgets\GalerieWidgets.cs|Math.Min(20, libre / formats.Length)|20
+regles|src\Widgets\MeteoDuJour.cs|z.H + 20 + 18, z.D - 2, z.B - 16 - 18|z.H + 20, z.D - 2, z.B - 16
+regles|src\Widgets\MeteoDuJour.cs|z.B - 14, x + 20, z.B|z.B - 31, x + 20, z.B - 17
+regles|src\Natif\AuDessus.cs|&& pid != pidActif && pid != moi;|&& pid != moi;
+regles|src\Natif\AuDessus.cs|&& pid != pidActif && pid != moi;|&& pid != pidActif;
+regles|src\Natif\AuDessus.cs|return deLaBarre && (styleEx & WS_EX_TOPMOST) != 0 && pid|return (styleEx & WS_EX_TOPMOST) != 0 && pid
+regles|src\Natif\AuDessus.cs|return deLaBarre && (styleEx & WS_EX_TOPMOST) != 0 && !pleinEcran;|return deLaBarre && (styleEx & WS_EX_TOPMOST) != 0;
+regles|src\Natif\AuDessus.cs|Win32.SetWindowPos(h, active, 0, 0, 0, 0, Win32.SWP_NOMOVE \| Win32.SWP_NOSIZE \| Win32.SWP_NOACTIVATE);|
+regles|src\Natif\AuDessus.cs|if ((Style(active) & WS_EX_TOPMOST) == 0)|if (true)
+regles|src\Natif\AuDessus.cs|Win32.SetWindowPos(h, Win32.HWND_NOTOPMOST, 0, 0, 0, 0, Win32.SWP_NOMOVE \| Win32.SWP_NOSIZE \| Win32.SWP_NOACTIVATE);|
+integration|src\Programme.cs|BarreReservee.Revenir = zone.Reaffirmer;|BarreReservee.Revenir = null;
+regles|src\Natif\DirectWrite.cs|foreach (var f in familles) if (presente(f)) return f;|foreach (var f in familles) if (presente(f)) break;
+regles|src\Natif\DirectWrite.cs|return existe;|return true;
+regles|src\Natif\IconesBureau.cs|if (progman != IntPtr.Zero && vueSous(progman) != IntPtr.Zero) return progman;|if (progman != IntPtr.Zero) return progman;
+regles|src\Natif\Plaque.cs|public static bool PinceauAccepte(int resultat) { return resultat == 0; }|public static bool PinceauAccepte(int resultat) { return true; }
+regles|src\Natif\Media.cs|            if (!garde) choix = null;|            choix = null;
+regles|src\Natif\Media.cs|            if (!garde) choix = null;|
+regles|src\Natif\Media.cs|            certain = nombre == 1 \|\| nombreParTitre == 1;|            certain = true;
+regles|src\Natif\Media.cs|if (titre != null && titresListe[k] == titre) { nombreParTitre++;|if (titre != null) { nombreParTitre++;
+regles|src\Natif\Media.cs|            int i = Montree(cles, choix, ic);|            int i = Montree(cles, choix, -1);
+regles|src\Interface\Pinceau.cs|            if (p.Famille == Theme.ICONES && !string.IsNullOrEmpty(t)) t = DirectWrite.SansIconesAbsentes(t, IconePresente);|
+regles|src\Natif\DirectWrite.cs|bool retiree = ch >= '\uE000' && ch <= '\uF8FF' && !presente(ch);|bool retiree = false;
+regles|src\Natif\DirectWrite.cs|                return present;|                return !present;
+regles|src\Programme.cs|v.Build >= BUILD_MINIMAL|v.Build >= 0
+regles|src\Programme.cs|public const int BUILD_MINIMAL = 17763;|public const int BUILD_MINIMAL = 17134;
+regles|src\Langue.cs|if (r == "en") return true;|
+regles|src\Langue.cs|return windows != "fr";|return windows == "en";
+regles|src\Langue.cs|if (k >= 0) parties[i] = TouchesAnglaises[k];|
+regles|src\Widgets\Calculs.cs|n.Replace(",", "")|n.Replace(",", ".")
+regles|src\Barre\MenusBarre.cs|Langue.T("Quitter Design", "Quit Design")|"Quitter Design"
+regles|src\Widgets\Rappels.cs|Langue.T("Nouveau rappel", "New reminder")|"Nouveau rappel"
+regles|src\Lanceur\PagesReglages.cs|Langue.T(libelle, anglais)|libelle
+regles|src\Capsule\Activites.cs|if (a.Des > maintenant && a.Des < t) t = a.Des;|
+regles|src\Capsule\Activites.cs|triees.RemoveAll(a => a.Discrete \|\| a.Des > maintenant);|triees.RemoveAll(a => a.Discrete);
+regles|src\Langue.cs|if (c == '\'') texte = !texte;|if (c == '\'') continue;
+regles|src\Langue.cs|(h % 12 == 0 ? 12 : h % 12)|(h % 12)
+regles|src\Langue.cs|DouzeHeures ? "h:mm" : "HH:mm"|DouzeHeures ? "h:mm tt" : "HH:mm"
+regles|src\Widgets\Calculs.cs|.Replace("\u202F", "").Replace(Langue.Culture.NumberFormat.NumberGroupSeparator, "")|
+regles|src\Barre\Raccourci.cs|{ "Shift", 0x10 },|
+regles|src\Barre\RaccourciLanceur.cs|else if (touche != 0) return false;|
+regles|src\Barre\RaccourciLanceur.cs|(modificateurs & (ALT \| CTRL \| WIN)) != 0|modificateurs != 0
+regles|src\Barre\RaccourciLanceur.cs|if (Prendre(Choisi, true)) Reglages|Actif = true; if (Prendre(Choisi, true)) Reglages
+regles|src\Barre\RaccourciLanceur.cs|if (Actif) { UnregisterHotKey(fenetre, ID); Actif = false; }|Actif = false;
+regles|src\Barre\RaccourciLanceur.cs|if (!oui) { Reglages.Ecrire(CLE, "");|if (!oui) {
+regles|src\Barre\BarreDuHaut.cs|if (RaccourciAppele != null) RaccourciAppele();|
+regles|src\Barre\BarreDuHaut.cs|Marshal.PtrToStringUni(l) == "intl"|true
+regles|src\Barre\MenusBarre.cs|delegate { i.Ecrire(!i.Lire()); }|delegate { i.Ecrire(true); }
+regles|src\Barre\MenusBarre.cs|"Copied text in the island"), options.Copie)|"Copied text in the island"), options.Notifications)
+regles|src\Natif\Demarrage.cs|(accord[0] & 1) == 0|true
+regles|src\Natif\Demarrage.cs|if (a != null) a.DeleteValue(NOM, false);|
+regles|src\Natif\Demarrage.cs|!string.Equals(c.Trim(), Commande, StringComparison.OrdinalIgnoreCase)|c.Length == 0
+regles|src\Natif\Demarrage.cs|return "\"" + exe + "\"";|return exe;
+regles|src\Natif\Fenetres.cs|if (pid == moi \|\| !RegleDeBase(h)) return true;|if (!Win32.IsWindow(h)) return true;
+regles|src\Lanceur\Commandes.cs|if (Recherche.Cle(recherche).Length < LETTRES_MIN) return l;|
+regles|src\Lanceur\Commandes.cs|return l.Count > nombre ? l.GetRange(0, nombre) : l;|return l;
+regles|src\Lanceur\Commandes.cs|copier(brut);|copier(Calculs.Ecrire(v.Value));
+regles|src\Lanceur\Commandes.cs|string.IsNullOrWhiteSpace(texte) \|\| Date.IsMatch(texte)|string.IsNullOrWhiteSpace(texte)
+regles|src\Lanceur\Commandes.cs|t.TrimEnd('=', ' ')|t
+regles|src\Lanceur\Commandes.cs|(19\|20)\d\d-(0?[1-9]\|1[0-2])|\d+-\d+
+regles|src\Lanceur\Habitudes.cs|Math.Max(0, (maintenant.Date - u.Quand.Date).TotalDays)|(maintenant.Date - u.Quand.Date).TotalDays
+regles|src\Lanceur\Habitudes.cs|Score = Poids(id, maintenant) + 1,|Score = 1,
+regles|src\Lanceur\Habitudes.cs|&& s > 0 &&|&&
+regles|src\Lanceur\Recherche.cs|return u != 0 ? u : string.CompareOrdinal|return string.CompareOrdinal
+regles|src\Lanceur\Recherche.cs|if (a.Key != b.Key) return a.Key.CompareTo(b.Key);\n                int u|int u
+regles|src\Lanceur\PanneauLanceur.cs|suivreChoix = false; entreeDue = false; defilement = 0;|suivreChoix = false; defilement = 0;
+regles|src\Lanceur\PanneauLanceur.cs|if (TropTot()) { entreeDue = true; return; }|if (TropTot()) return;
+regles|src\Lanceur\PanneauLanceur.cs|if (catalogue.Count == 0 && Volatile.Read(ref preparation) == 1) return true;|
+regles|src\Lanceur\PanneauLanceur.cs|if (change \|\| arrivee) Recalculer();|if (change) Recalculer();
+regles|src\Lanceur\PanneauLanceur.cs|: chargement ? new List<EntreeLanceur>() : accueil;|: accueil;
+regles|src\Lanceur\PanneauLanceur.cs|if (premiere) Win32.PostMessage(fenetre, MessageIcones, IntPtr.Zero, IntPtr.Zero);|
+regles|src\Lanceur\PanneauLanceur.cs|if (!Ouvert) { i = Applications.Icone(id, taille); icones[cle] = i; return i; }|if (!Ouvert \|\| taille > 0) { i = Applications.Icone(id, taille); icones[cle] = i; return i; }
+regles|src\Interface\Pinceau.cs|if (p.Famille != Theme.ICONES) NoterTexte(boite, t);|NoterTexte(boite, t);
+regles|src\Interface\Surface.cs|if (pinceau == null \|\| pinceau.Textes == null) Redessiner();|
+regles|src\Interface\Surface.cs|appuiDu = e.Clic;|appuiDu = null;
+regles|src\Interface\Menu.cs|elements[i].ACocher && elements[i].Coche ?|elements[i].ACocher ?
+regles|src\Interface\Menu.cs|return selection < 0 ? null : "m" + selection;|return null;
+regles|src\Interface\Accessibilite.cs|if (n < 0 \|\| n > l.Count) throw new ArgumentException();|if (n < 0 \|\| n > l.Count) n = 1;
+regles|src\Interface\Theme.cs|new Couleur(r, v, b, plein ? 1f : a)|new Couleur(r, v, b, a)
+regles|src\Natif\Transparence.cs|\|\| (contraste & HCF_HIGHCONTRASTON) != 0|
+regles|src\Natif\Lancement.cs|if (System.IO.File.Exists(chemin)) return chemin;|
+regles|src\Programme.cs|[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]|
+regles|src\Sauvegarde.cs|dus[chemin] = new KeyValuePair<List<string>, Action<Exception>>(lignes, echec);|if (!dus.ContainsKey(chemin)) dus[chemin] = new KeyValuePair<List<string>, Action<Exception>>(lignes, echec);
+regles|src\Sauvegarde.cs|catch (IOException e) { d.Value(e); }|catch (IOException) { }
+regles|src\Sauvegarde.cs|Monitor.Wait(dus, reste);|return true;
+regles|src\Sauvegarde.cs|ThreadPool.QueueUserWorkItem(delegate { Ecouler(); });|Ecouler();
+regles|src\Reglages.cs|lock (verrou) valeurs = null; NonEnregistre(e);|NonEnregistre(e);
+regles|src\Dock\ContenuDock.cs|c != null ? c.Cible : cible(id)|cible(id)
+regles|src\Interface\Accessibilite.cs|if (cle == vise) return;|
+regles|src\Interface\Surface.cs|return ya != yb ? ya.CompareTo(yb) : a.Key.G.CompareTo(b.Key.G);|return 0;
+regles|src\Sauvegarde.cs|if (!voulu.Exists \|\| voulu.Length == 0)|if (!voulu.Exists)
+regles|src\Sauvegarde.cs|if (!m.Success) continue;|if (!m.Success) { File.Delete(f); continue; }
+regles|src\Sauvegarde.cs|.Substring(0, 8) + ".tmp";|;
+regles|src\Lanceur\PanneauLanceur.cs|new Pinceau(vue, p, 0, origine)|new Pinceau(vue)
+regles|src\Interface\Pinceau.cs|r.H + dy, r.D + dx, r.B + dy|r.H, r.D + dx, r.B
+regles|src\Natif\Media.cs|if (r != null \|\| i == REPRISES \|\| !patienter(pause)) return r;|if (r != null \|\| i == 0 \|\| !patienter(pause)) return r;
+regles|src\Natif\Media.cs|\|\| !patienter(pause)) return r;|\|\| (!patienter(pause) && i > 99)) return r;

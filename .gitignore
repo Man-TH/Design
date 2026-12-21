@@ -1,0 +1,10 @@
+# Produit de la compilation et données locales (réglages, épingles, journal)
+sortie/
+
+# Fichiers propres à chaque poste
+*.log
+*.user
+.vs/
+.vscode/
+Thumbs.db
+desktop.ini

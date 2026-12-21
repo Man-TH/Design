@@ -1,0 +1,23 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regles:
+    name: Build and unit tests
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and test
+        shell: powershell
+        run: |
+          & powershell -NoProfile -ExecutionPolicy Bypass -File outils\essayer.ps1 -SansIntegration
+          exit $LASTEXITCODE

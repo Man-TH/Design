@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.png binary
+*.ps1 linguist-language=PowerShell
+essais/mutants.txt linguist-documentation

@@ -1,0 +1,37 @@
+name: Publish
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  publier:
+    name: Build and attach Design.zip
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and test
+        shell: powershell
+        run: |
+          & powershell -NoProfile -ExecutionPolicy Bypass -File outils\essayer.ps1 -SansIntegration
+          exit $LASTEXITCODE
+      - name: Package
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory Design | Out-Null
+          Copy-Item sortie\Design.exe, LICENSE, README.md, README.fr.md Design
+          Compress-Archive Design Design.zip
+          (Get-FileHash Design.zip -Algorithm SHA256).Hash.ToLower() + "  Design.zip" | Set-Content Design.zip.sha256 -Encoding ascii
+      - name: Attach to the release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view $env:GITHUB_REF_NAME
+          if ($LASTEXITCODE -ne 0) { gh release create $env:GITHUB_REF_NAME --verify-tag --title $env:GITHUB_REF_NAME --notes "See CHANGELOG.md" }
+          gh release upload $env:GITHUB_REF_NAME Design.zip Design.zip.sha256 --clobber
+          exit $LASTEXITCODE

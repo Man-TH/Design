@@ -1,0 +1,15 @@
+name: Idea / Idée
+description: Suggest a feature or an improvement. / Proposer une fonction ou une amélioration.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: What are you trying to do? / Que cherchez-vous à faire ?
+      description: Describe the situation in which you miss it. / Décrivez la situation où cela vous manque.
+    validations:
+      required: true
+  - type: textarea
+    id: proposition
+    attributes:
+      label: How could Design help? / Comment Design pourrait-il aider ?

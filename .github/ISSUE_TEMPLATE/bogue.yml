@@ -1,0 +1,34 @@
+name: Bug / Bogue
+description: Something does not work as expected. / Quelque chose ne marche pas comme prévu.
+labels: [bug]
+body:
+  - type: textarea
+    id: constat
+    attributes:
+      label: What happens / Ce qui se passe
+      description: Say what you expected too. If you attach a screenshot, check what else is visible in it. / Dites aussi ce que vous attendiez. Si vous joignez une capture, regardez ce qu'elle montre d'autre.
+    validations:
+      required: true
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Steps to reproduce / Pour reproduire
+      placeholder: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version / Version de Windows
+      description: Run "winver" to see it. / La commande « winver » l'affiche.
+      placeholder: Windows 11 25H2 (26200)
+    validations:
+      required: true
+  - type: textarea
+    id: journal
+    attributes:
+      label: Log / Journal
+      description: The relevant lines of donnees\journal.txt. Read them first, they can contain file paths, track titles and your user name. / Les lignes utiles de donnees\journal.txt. Relisez-les avant, elles peuvent contenir des chemins de fichiers, des titres écoutés et votre nom de session.
+      render: text
