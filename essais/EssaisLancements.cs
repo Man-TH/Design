@@ -12,6 +12,29 @@ namespace Design.Essais
         static readonly Regex StartProcess = new Regex(@"Start-Process\s+(?:-FilePath\s+)?(\S+)", RegexOptions.IgnoreCase);
         static readonly string[] Graphiques = { "$Exe", "explorer.exe", "charmap.exe", "\"$racine\\sortie\\Design.exe\"" };
 
+        static readonly Regex DemandeDirecte = new Regex(@"\b(?:SetForegroundWindow|SwitchToThisWindow|BringWindowToTop|AttachThreadInput)\s*\(");
+
+        // Une demande de premier plan hors de PremierPlan ne serait ni vérifiée, ni reprise, ni notée.
+        static void PremierPlanParUneSeuleVoie()
+        {
+            string src = Path.Combine(Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..")), "src");
+            if (!Directory.Exists(src)) { Console.WriteLine("Non vérifié : voie du premier plan (sources absentes de " + src + ")"); return; }
+            int permises = 0;
+            foreach (var f in Directory.GetFiles(src, "*.cs", SearchOption.AllDirectories))
+            {
+                var lignes = File.ReadAllLines(f);
+                for (int i = 0; i < lignes.Length; i++)
+                {
+                    int commentaire = lignes[i].IndexOf("// ", StringComparison.Ordinal);
+                    string code = commentaire < 0 ? lignes[i] : lignes[i].Substring(0, commentaire);
+                    if (!DemandeDirecte.IsMatch(code) || code.Contains("[DllImport(")) continue;
+                    if (Path.GetFileName(f) == "PremierPlan.cs") permises++;
+                    else Verifier(false, "premier plan demandé hors du passage commun : " + Path.GetFileName(f) + ":" + (i + 1));
+                }
+            }
+            Verifier(permises >= 3, "premier plan : une seule voie dans tout le programme (" + permises + " demandes)");
+        }
+
         static void LancementsSansFenetre()
         {
             string racine = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."));

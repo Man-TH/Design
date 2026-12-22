@@ -8,12 +8,15 @@ namespace Design.Interface
 {
     // Fenêtre en couche, dessinée en mémoire puis posée par UpdateLayeredWindow. Les zones cliquables se
     // déclarent pendant le dessin, pour que ce qu'on voit et ce qu'on clique viennent du même calcul.
-    public abstract class Surface : IDisposable
+    public abstract partial class Surface : IDisposable
     {
         const string CLASSE = "Design.Surface";
         static readonly Dictionary<IntPtr, Surface> surfaces = new Dictionary<IntPtr, Surface>();
         // Diagnostic : écrit l'image de la surface dans « <titre>.bmp », même si une autre fenêtre la couvre.
         public static readonly int MessageImageDiagnostic = Win32.RegisterWindowMessage("Design.Diagnostic.Image");
+        // Diagnostic : place du dessin à l'écran (0 : coin, 1 : taille), que le rectangle de la fenêtre ne donne pas quand
+        // elle a une marge.
+        static readonly int MessageCadreDiagnostic = Win32.RegisterWindowMessage("Design.Diagnostic.Cadre");
         static Win32.WndProc procedure;
         // Couleur d'accent : l'avis arrive sur un fil du pool, on le poste à une surface, qui repeint ensuite
         // toutes les autres.
@@ -84,6 +87,9 @@ namespace Design.Interface
         protected virtual float RayonVerre { get { return 0; } }
         protected virtual void FormesVerre(List<RectF> formes) { formes.Add(new RectF(0, 0, Largeur, Hauteur)); }
 
+        // Course de la plaque sans redimensionner sa fenêtre, de chaque côté.
+        protected virtual int MargeVerre { get { return 192; } }
+
         void PoserVerre()
         {
             if (!flou || repliAccent || Largeur <= 0) return;
@@ -91,6 +97,7 @@ namespace Design.Interface
             {
                 plaque = Plaque.Creer(Win32.Titre(Hwnd) + ".Verre", auFond);
                 if (plaque == null) { repliAccent = true; Verre.Flouter(Hwnd); return; }
+                plaque.MargeL = MargeVerre;
             }
             var f = new List<RectF>();
             FormesVerre(f);
@@ -98,7 +105,7 @@ namespace Design.Interface
         }
 
         // Fenêtre la plus basse de la surface, sous laquelle se range l'ombre.
-        public IntPtr Dessous { get { return plaque != null && plaque.Visible ? plaque.Hwnd : Hwnd; } }
+        public IntPtr Dessous { get { return plaque != null && plaque.Montree ? plaque.Hwnd : Hwnd; } }
 
         static void EnregistrerClasse()
         {
@@ -118,7 +125,7 @@ namespace Design.Interface
 
         public void Placer(int x, int y, int l, int h)
         {
-            bool tailleChange = l != Largeur || h != Hauteur;
+            bool tailleChange = l != Largeur || h != Hauteur || ((margeX > 0 || margeY > 0) && (x != X || y != Y));
             X = x; Y = y; Largeur = l; Hauteur = h;
             if (tailleChange) { if (enDessin) imageARefaire = true; else PreparerImage(); }
             Redessiner();
@@ -131,18 +138,50 @@ namespace Design.Interface
         bool enDessin, redessinDu, imageARefaire;
         const int REPRISES_MAX = 8;
 
+        // Déplacer ou redimensionner une fenêtre en couche prend 3 ms à Windows, repeindre moins de 0,5 ms. Pendant un
+        // mouvement, la fenêtre reste donc immobile, plus grande que la surface, et seul le dessin s'y déplace. La marge est
+        // transparente et laisse passer la souris. Au repos, la fenêtre reprend la taille exacte.
+        int margeX, margeY;
+        Win32.RECT cadre;   // place de la fenêtre à l'écran
+
+        internal virtual void Immobiliser(int margeX, int margeY)
+        {
+            if (margeX == this.margeX && margeY == this.margeY) return;
+            this.margeX = margeX; this.margeY = margeY; cadre = new Win32.RECT();
+            if (toile == null || !Visible) return;
+            if (enDessin) imageARefaire = true; else PreparerImage();
+            Redessiner();
+        }
+
+        internal static Win32.RECT Cadrer(Win32.RECT cadre, int x, int y, int l, int h, int margeX, int margeY)
+        {
+            if (margeX == 0 && margeY == 0) return new Win32.RECT(x, y, x + l, y + h);
+            bool dedans = x >= cadre.Left && y >= cadre.Top && x + l <= cadre.Right && y + h <= cadre.Bottom;
+            return dedans ? cadre : new Win32.RECT(x - margeX, y - margeY, x + l + margeX, y + h + margeY);
+        }
+
+        // Fenêtre à donner à Windows. Pendant une entrée ou une sortie, l'image réduite n'a pas de marge.
+        // Sans marge, elle est la surface même : le cadre, noté à la dernière image, peut dater d'une autre place.
+        Win32.RECT Pose { get { return echelle >= 1 && (margeX > 0 || margeY > 0) && cadre.Right > cadre.Left ? cadre : new Win32.RECT(X, Y, X + Largeur, Y + Hauteur); } }
+        void NoterPose(Win32.RECT f) { posee = new Win32.POINT { X = f.Left, Y = f.Top }; }
+        protected int DansX(int x) { return posee.HasValue ? x + posee.Value.X - X : x; }
+        protected int DansY(int y) { return posee.HasValue ? y + posee.Value.Y - Y : y; }
+
         // On garde l'image mémoire tant que la nouvelle taille y tient. Sinon on la recrée avec de la marge.
         void PreparerImage()
         {
-            if (dcMemoire != IntPtr.Zero && Largeur <= capaciteL && Hauteur <= capaciteH && Largeur * 2 > capaciteL && Hauteur * 2 > capaciteH)
+            cadre = Cadrer(cadre, X, Y, Largeur, Hauteur, margeX, margeY);
+            int fl = cadre.Largeur, fh = cadre.Hauteur;
+            if (dcMemoire != IntPtr.Zero && fl <= capaciteL && fh <= capaciteH && fl * 2 > capaciteL && fh * 2 > capaciteH)
             {
+                toile.Effacer();   // hors du dessin, l'image reste vide
                 if (pinceau != null) pinceau.Dispose();
-                toile = new Toile(bitsImage, Largeur, Hauteur, capaciteL);
+                toile = ToileDansCadre();
                 pinceau = new Pinceau(toile);
                 return;
             }
             LibererImage();
-            capaciteL = Largeur + Largeur / 8 + 16; capaciteH = Hauteur + Hauteur / 8 + 8;
+            capaciteL = fl + fl / 8 + 16; capaciteH = fh + fh / 8 + 8;
             IntPtr ecran = Win32.GetDC(IntPtr.Zero);
             dcMemoire = Win32.CreateCompatibleDC(ecran);
             Win32.ReleaseDC(IntPtr.Zero, ecran);
@@ -161,9 +200,11 @@ namespace Design.Interface
             }
             ancienne = Win32.SelectObject(dcMemoire, image);
             bitsImage = bits;
-            toile = new Toile(bits, Largeur, Hauteur, capaciteL);
+            toile = ToileDansCadre();
             pinceau = new Pinceau(toile);
         }
+
+        Toile ToileDansCadre() { return new Toile(new IntPtr((long)bitsImage + ((Y - cadre.Top) * (long)capaciteL + X - cadre.Left) * 4), Largeur, Hauteur, capaciteL); }
 
         // Libère l'image d'une surface fermée. La prochaine pose la recrée ; sans effet si elle est visible.
         internal void RendreImage()
@@ -175,6 +216,7 @@ namespace Design.Interface
 
         void LibererImage()
         {
+            Calque.Liberer(ref reduite);
             if (pinceau != null) { pinceau.Dispose(); pinceau = null; }
             toile = null;
             if (dcMemoire != IntPtr.Zero)
@@ -188,6 +230,7 @@ namespace Design.Interface
         public void Deplacer(int x, int y)
         {
             if (x == X && y == Y) return;
+            if (margeX > 0 || margeY > 0) { Placer(x, y, Largeur, Hauteur); return; }
             Win32.SetWindowPos(Hwnd, IntPtr.Zero, x, y, 0, 0, DEPLACER);
             NoterPosition(x, y);
         }
@@ -205,6 +248,7 @@ namespace Design.Interface
         // jamais. Si Windows refuse le lot, une par une.
         public static void DeplacerEnsemble(Surface[] s, int[] x, int[] y)
         {
+            foreach (var f in s) if (f.margeX > 0 || f.margeY > 0) { for (int i = 0; i < s.Length; i++) s[i].Deplacer(x[i], y[i]); return; }
             IntPtr lot = Win32.BeginDeferWindowPos(s.Length);
             for (int i = 0; i < s.Length && lot != IntPtr.Zero; i++) lot = Win32.DeferWindowPos(lot, s[i].Hwnd, IntPtr.Zero, x[i], y[i], 0, 0, DEPLACER);
             if (lot == IntPtr.Zero || !Win32.EndDeferWindowPos(lot))
@@ -263,7 +307,7 @@ namespace Design.Interface
         internal virtual int RoleLu { get { return SurfaceLue.DIALOGUE; } }
         internal virtual string ValeurLue { get { return null; } }
         // Zone visée au clavier.
-        protected virtual string CleVisee { get { return null; } }
+        protected virtual string CleVisee { get { return visee; } }
         // Nom d'un bouton sans texte ; null : le texte peint dedans ; vide : pas un bouton.
         protected virtual string NomDeZone(string cle) { return null; }
         protected virtual int EtatDeZone(string cle) { return 0; }
@@ -317,20 +361,54 @@ namespace Design.Interface
             return lue.Repondre(w);
         }
 
+        // ---------- présence ----------
+
+        // Opacité et échelle de toute la surface pendant qu'elle paraît ou s'efface, autour d'un point fixe. L'image
+        // dessinée reste à sa taille : seule la pose change.
+        internal float OpaciteEntiere { get { return opaciteEntiere; } }
+        internal float Echelle { get { return echelle; } }
+        internal float PivotX { get; private set; }
+        internal float PivotY { get; private set; }
+        float opaciteEntiere = 1, echelle = 1;
+        Calque reduite;
+
+        internal void Presenter(float opacite, float echelle, float pivotX, float pivotY)
+        {
+            opaciteEntiere = opacite; this.echelle = echelle; PivotX = pivotX; PivotY = pivotY;
+            if (echelle >= 1) Calque.Liberer(ref reduite);
+            if (dcMemoire != IntPtr.Zero && (Visible || sEfface) && !enDessin) PoserImage();
+            if (plaque != null) plaque.Presenter(opacite, echelle, pivotX, pivotY);
+        }
+
+        // Dessin en place, recopié par le fantôme d'un volet qui se ferme.
+        internal Toile Dessin { get { return dcMemoire == IntPtr.Zero ? null : toile; } }
+
+        IntPtr ImageAPoser()
+        {
+            if (echelle >= 1) return dcMemoire;
+            Calque.Ajuster(ref reduite, Largeur, Hauteur);
+            if (reduite == null) return dcMemoire;
+            reduite.Toile.Reduire(toile, echelle, PivotX, PivotY);
+            return reduite.Dc;
+        }
+
         // Pose l'image dessinée dans la fenêtre.
         void PoserImage()
         {
-            var taille = new Win32.SIZE { cx = Largeur, cy = Hauteur };
+            if (endormie) return;   // posée au réveil
             var source = new Win32.POINT();
-            var melange = new Win32.BLENDFUNCTION { BlendOp = 0, SourceConstantAlpha = 255, AlphaFormat = 1 };
+            var melange = new Win32.BLENDFUNCTION { BlendOp = 0, SourceConstantAlpha = (byte)Math.Round(255 * Math.Max(0, Math.Min(1, opaciteEntiere))), AlphaFormat = 1 };
+            IntPtr dcImage = ImageAPoser();
+            var f = Pose;
+            var taille = new Win32.SIZE { cx = f.Largeur, cy = f.Hauteur };
             IntPtr ecran = Win32.GetDC(IntPtr.Zero);
-            if (PositionADonner(X, Y, posee))
+            if (PositionADonner(f.Left, f.Top, posee))
             {
-                var pos = new Win32.POINT { X = X, Y = Y };
-                Win32.UpdateLayeredWindow(Hwnd, ecran, ref pos, ref taille, dcMemoire, ref source, 0, ref melange, Win32.ULW_ALPHA);
+                var pos = new Win32.POINT { X = f.Left, Y = f.Top };
+                Win32.UpdateLayeredWindow(Hwnd, ecran, ref pos, ref taille, dcImage, ref source, 0, ref melange, Win32.ULW_ALPHA);
                 posee = pos;
             }
-            else Win32.UpdateLayeredWindow(Hwnd, ecran, IntPtr.Zero, ref taille, dcMemoire, ref source, 0, ref melange, Win32.ULW_ALPHA);
+            else Win32.UpdateLayeredWindow(Hwnd, ecran, IntPtr.Zero, ref taille, dcImage, ref source, 0, ref melange, Win32.ULW_ALPHA);
             Win32.ReleaseDC(IntPtr.Zero, ecran);
         }
 
@@ -366,7 +444,7 @@ namespace Design.Interface
         // Opacité d'un pixel de l'image, de 0 à 255 ; -1 en dehors.
         protected int Opacite(int x, int y) { return toile == null || x < 0 || y < 0 || x >= Largeur || y >= Hauteur ? -1 : toile.Lire(x, y, 3); }
 
-        protected bool EstSurvolee(string cle) { return cle != null && cle == survolee; }
+        protected bool EstSurvolee(string cle) { return cle != null && (cle == survolee || cle == visee); }
 
         // Point du dernier clic, pour une zone qui dépend de l'endroit touché (piste de lecture).
         protected float ClicX { get; private set; }
@@ -389,10 +467,26 @@ namespace Design.Interface
         }
 
         protected virtual void SurvolChange(string cle) { }
+        // Une animation va redessiner la surface : inutile de le faire deux fois.
+        protected virtual bool ImageEnRoute { get { return false; } }
+        // Bouton de la souris enfoncé ou relâché sur une zone.
+        protected virtual void AppuiChange() { }
+        protected bool EstAppuyee(string cle) { return appuyee != null && cle == appuyee.Cle && cle == survolee; }
         protected virtual void Molette(string cle, int delta) { }
         protected virtual void ClicMilieu(string cle) { }
 
         string CleSous(int x, int y) { var z = ZoneSous(x, y); return z == null ? null : z.Cle; }
+
+        // Deux appuis rapprochés au même endroit de l'écran. Le troisième recommence le compte.
+        int appuiA, appuiX, appuiY; bool appuiVu;
+        protected bool DoubleAppui(int x, int y)
+        {
+            int t = Environment.TickCount;
+            bool deux = appuiVu && t - appuiA <= GetDoubleClickTime() && Math.Abs(x - appuiX) <= 4 && Math.Abs(y - appuiY) <= 4;
+            appuiVu = !deux; appuiA = t; appuiX = x; appuiY = y;
+            return deux;
+        }
+        [DllImport("user32.dll")] static extern int GetDoubleClickTime();
 
         // Crans entiers de la molette. Le reste est gardé, car certaines molettes envoient moins de 120 à la
         // fois.
@@ -418,13 +512,14 @@ namespace Design.Interface
                         var t = new Win32.TRACKMOUSEEVENT { cbSize = Marshal.SizeOf(typeof(Win32.TRACKMOUSEEVENT)), dwFlags = Win32.TME_LEAVE, hwndTrack = Hwnd };
                         suiviSortie = Win32.TrackMouseEvent(ref t);
                     }
-                    if (cle != survolee) { survolee = cle; SurvolChange(cle); Redessiner(); }
+                    if (cle != survolee) { survolee = cle; SurvolChange(cle); if (!ImageEnRoute) Redessiner(); }
                     break;
-                case Win32.WM_LBUTTONDOWN: appuyee = z; break;
+                case Win32.WM_LBUTTONDOWN: appuyee = z; AppuiChange(); break;
                 case Win32.WM_LBUTTONUP:
                     ClicX = x; ClicY = y;
                     var depart = appuyee;
                     appuyee = null;
+                    AppuiChange();
                     if (z != null && depart != null && cle == depart.Cle && Equals(z.Cible, depart.Cible) && z.Clic != null) z.Clic();
                     break;
                 case Win32.WM_RBUTTONUP:
@@ -441,22 +536,26 @@ namespace Design.Interface
         public void Afficher(bool activer)
         {
             Visible = true;
-            Win32.SetWindowPos(Hwnd, Win32.HWND_TOPMOST, X, Y, Largeur, Hauteur,
+            if (endormie) { Reveiller(!ResteDevant(), Win32.HWND_TOPMOST); if (activer) PrendreClavier(); return; }
+            var f = Pose;
+            Win32.SetWindowPos(Hwnd, Win32.HWND_TOPMOST, f.Left, f.Top, f.Largeur, f.Hauteur,
                 Win32.SWP_SHOWWINDOW | (activer ? 0 : Win32.SWP_NOACTIVATE) | (auFond ? Win32.SWP_NOZORDER : 0));
-            posee = new Win32.POINT { X = X, Y = Y };
+            NoterPose(f);
             MontrerVerre();
             if (activer) PrendreClavier();
         }
 
         // Windows refuse le clavier à un programme qui n'a pas reçu la dernière entrée : c'est le cas quand un lecteur
-        // d'écran appuie sur un bouton. La surface resterait alors ouverte, sourde à Échap. Un mouvement de souris nul
-        // nous rend ce droit.
+        // d'écran appuie sur un bouton. La surface resterait alors ouverte, sourde à Échap.
         protected void PrendreClavier()
         {
-            if (Win32.SetForegroundWindow(Hwnd) && Win32.GetForegroundWindow() == Hwnd) return;
-            Win32.SendInput(1, new Win32.INPUT[1], Marshal.SizeOf(typeof(Win32.INPUT)));
-            if (!Win32.SetForegroundWindow(Hwnd)) Journal.Info(GetType().Name + " : clavier refusé par Windows");
+            PremierPlan.Annuler();
+            if (!PremierPlan.Prendre(Hwnd)) Journal.Info(GetType().Name + " : clavier refusé par Windows");
+            if (PasseeDevant != null) PasseeDevant();
         }
+
+        // Prendre le clavier met une fenêtre devant toutes les autres : ce qui se pose dessus doit y revenir.
+        public Action PasseeDevant;
 
         // La plaque paraît déjà posée sous la surface, jamais devant.
         void MontrerVerre()
@@ -469,31 +568,94 @@ namespace Design.Interface
         public void AfficherSous(IntPtr dessus)
         {
             Visible = true;
-            Win32.SetWindowPos(Hwnd, dessus, X, Y, Largeur, Hauteur, Win32.SWP_SHOWWINDOW | Win32.SWP_NOACTIVATE);
-            posee = new Win32.POINT { X = X, Y = Y };
+            if (endormie) { Reveiller(Win32.GetWindow(Hwnd, Win32.GW_HWNDPREV) != dessus, dessus); return; }
+            var f = Pose;
+            Win32.SetWindowPos(Hwnd, dessus, f.Left, f.Top, f.Largeur, f.Hauteur, Win32.SWP_SHOWWINDOW | Win32.SWP_NOACTIVATE);
+            NoterPose(f);
             MontrerVerre();
         }
 
-        public void Masquer()
+        public void Masquer() { Masquer(false); }
+
+        // garderVerre : la plaque reste, pour le fantôme qui s'efface devant elle ; LacherVerre la retire.
+        internal void Masquer(bool garderVerre)
         {
+            bool montree = Visible || sEfface;
             Visible = false;
-            survolee = null; appuyee = null;
+            survolee = null; appuyee = null; FinirVisite(false);
+            if (endormie) return;
+            if (GarderMontree && montree) { if (garderVerre) sEfface = true; else Endormir(); return; }
+            Win32.ShowWindow(Hwnd, Win32.SW_HIDE);
+            if (plaque != null && !garderVerre) plaque.Masquer();
+        }
+
+        // ---------- surface prête ----------
+
+        // Montrer une fenêtre en couche et la ranger prend de 9 à 27 ms à Windows, trop pour le nom qui paraît quand la
+        // souris entre sur le dock. Entre deux apparitions, une surface gardée reste donc montrée, sans un pixel : rien ne
+        // se voit, et la souris la traverse.
+        internal bool GarderMontree;
+        bool endormie, sEfface;
+        internal bool Endormie { get { return endormie; } }
+
+        internal void Endormir()
+        {
+            if (endormie) return;
+            if (dcMemoire != IntPtr.Zero && toile != null)
+            {
+                echelle = 1; Calque.Liberer(ref reduite);
+                toile.Effacer(); PoserImage();
+            }
+            sEfface = false; endormie = true;
+            if (plaque != null) plaque.Endormir();
+        }
+
+        void Reveiller(bool ranger, IntPtr sous)
+        {
+            endormie = false;
+            if (dcMemoire != IntPtr.Zero && !enDessin) PoserImage();
+            if (ranger) Win32.SetWindowPos(Hwnd, sous, 0, 0, 0, 0, Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
+            MontrerVerre();
+        }
+
+        // Devant une application en plein écran, même une fenêtre transparente gêne l'affichage direct du jeu ou du film.
+        internal virtual void QuitterEcran()
+        {
+            if (!endormie) return;
+            endormie = false;
             Win32.ShowWindow(Hwnd, Win32.SW_HIDE);
             if (plaque != null) plaque.Masquer();
         }
+
+        // Vrai si aucune fenêtre visible, sauf celles qui dorment, ne s'est posée par-dessus depuis.
+        bool ResteDevant()
+        {
+            var p = Pose; int n = 0;
+            for (IntPtr h = Win32.GetWindow(Hwnd, Win32.GW_HWNDPREV); h != IntPtr.Zero; h = Win32.GetWindow(h, Win32.GW_HWNDPREV))
+            {
+                Surface s; Win32.RECT r;
+                if (++n > 200) return false;
+                if (!Win32.IsWindowVisible(h) || (surfaces.TryGetValue(h, out s) && s.endormie)) continue;
+                if (Win32.GetWindowRect(h, out r) && r.Left < p.Right && r.Right > p.Left && r.Top < p.Bottom && r.Bottom > p.Top) return false;
+            }
+            return true;
+        }
+
+        internal void LacherVerre() { if (plaque != null && !Visible) plaque.Masquer(); }
+        internal void PresenterVerre(float opacite, float echelle, float pivotX, float pivotY) { if (plaque != null) plaque.Presenter(opacite, echelle, pivotX, pivotY); }
 
         // Place la fenêtre juste sous « dessus » (IntPtr.Zero : en tête des fenêtres ordinaires).
         public void PoserSous(IntPtr dessus)
         {
             Win32.SetWindowPos(Hwnd, dessus, 0, 0, 0, 0, Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
-            if (plaque != null && plaque.Visible) plaque.PoserSous(Hwnd);
+            if (plaque != null && plaque.Montree) plaque.PoserSous(Hwnd);
         }
 
         public void RemettreDevant()
         {
-            if (!Visible || auFond) return;
+            if ((!Visible && !endormie) || auFond) return;
             Win32.SetWindowPos(Hwnd, Win32.HWND_TOPMOST, 0, 0, 0, 0, Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
-            if (plaque != null && plaque.Visible) plaque.PoserSous(Hwnd);
+            if (plaque != null && plaque.Montree) plaque.PoserSous(Hwnd);
         }
 
         static int RepeindreVisibles()
@@ -549,20 +711,22 @@ namespace Design.Interface
             try
             {
                 if (msg == MessageImageDiagnostic) { s.EcrireImage(); return IntPtr.Zero; }
+                if (msg == MessageCadreDiagnostic) return new IntPtr((long)w == 2 ? (s.Visible ? 1 : 0) : (long)w == 0 ? (s.Y << 16) | (s.X & 0xFFFF) : (s.Hauteur << 16) | (s.Largeur & 0xFFFF));
                 if (msg == MessageAccent) { Interlocked.Exchange(ref relectureEnRoute, 0); SuivreTransparence(Transparence.Refusee()); SuivreAccent(CouleurAccent.Lire()); return IntPtr.Zero; }
                 if (msg == WM_GETOBJECT && SurfaceLue.EstDemande(l)) return s.Presenter(w);
                 if (msg == MessageAppuyer) { var a = s.appuiDu; s.appuiDu = null; if (a != null) a(); return IntPtr.Zero; }
+                if (msg == Win32.WM_SETTINGCHANGE) Mouvement.RelirePreference();
                 bool traite = false;
                 IntPtr r = s.Message(msg, w, l, ref traite);
                 if (traite) return r;
                 switch (msg)
                 {
                     case Win32.WM_MOUSEMOVE: case Win32.WM_LBUTTONDOWN: case Win32.WM_LBUTTONUP: case Win32.WM_RBUTTONUP:
-                        s.Souris(msg, Win32.BasMot(l), Win32.HautMot(l)); return IntPtr.Zero;
+                        s.Souris(msg, s.DansX(Win32.BasMot(l)), s.DansY(Win32.HautMot(l))); return IntPtr.Zero;
                     case Win32.WM_MOUSEWHEEL:   // position à l'écran
                         s.Molette(s.CleSous(Win32.BasMot(l) - s.X, Win32.HautMot(l) - s.Y), Win32.HautMot(w)); return IntPtr.Zero;
                     case Win32.WM_MBUTTONUP:
-                        s.ClicMilieu(s.CleSous(Win32.BasMot(l), Win32.HautMot(l))); return IntPtr.Zero;
+                        s.ClicMilieu(s.CleSous(s.DansX(Win32.BasMot(l)), s.DansY(Win32.HautMot(l)))); return IntPtr.Zero;
                     case Win32.WM_MOUSELEAVE:
                         s.suiviSortie = false;
                         if (s.survolee != null) { s.survolee = null; s.SurvolChange(null); s.Redessiner(); }
@@ -572,10 +736,14 @@ namespace Design.Interface
                         break;
                     case Win32.WM_CAPTURECHANGED: s.appuyee = null; break;
                     case Win32.WM_ACTIVATE:
-                        if (((long)w & 0xFFFF) == Win32.WA_INACTIVE) s.Desactivee();
+                        if (((long)w & 0xFFFF) == Win32.WA_INACTIVE) { s.FinirVisite(true); s.Desactivee(); }
                         break;
                     case Win32.WM_KEYDOWN:
-                        s.Touche((int)w); return IntPtr.Zero;
+                        if (!s.ToucheVisite((int)w)) s.Touche((int)w);
+                        return IntPtr.Zero;
+                    case WM_CONTEXTMENU:   // touche Menu ou Maj+F10
+                        if (s.MenuVisite()) return IntPtr.Zero;
+                        break;
                 }
             }
             catch (Exception e) { Journal.Erreur("Fenêtre " + s.GetType().Name + " : " + e); }

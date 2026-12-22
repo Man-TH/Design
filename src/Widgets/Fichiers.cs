@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using Design.Interface;
@@ -13,17 +14,21 @@ namespace Design.Widgets
         public const int MAX = 8, VIGNETTES = 4, ICONE = 20;
         static readonly Guid CAPTURES = new Guid("b7bede81-df94-4682-a7d8-57a52620b86f");
         static readonly string[] Onglets = { Langue.T("Récents", "Recent"), Langue.T("Téléchargements", "Downloads"), Langue.T("Captures", "Screenshots") };
-        int choix;
+        int choix = Math.Max(0, Math.Min(Onglets.Length - 1, Reglages.Entier("fichiers.onglet", 0)));
+        internal int Onglet { get { return choix; } }
         FileSystemWatcher veilleRecents, veilleTelechargements, veilleCaptures;
-        List<Document> documents = new List<Document>();
-        readonly Dictionary<string, ImagePixels> icones = new Dictionary<string, ImagePixels>(StringComparer.OrdinalIgnoreCase);
-        readonly Dictionary<string, ImagePixels> vignettes = new Dictionary<string, ImagePixels>(StringComparer.OrdinalIgnoreCase);
+        // Une lecture finie, avec l'onglet qu'elle concerne : celle d'un onglet quitté entre-temps reste cohérente.
+        sealed class Lus { public int Onglet; public List<Document> Documents = new List<Document>(); }
+        volatile Lus lus = new Lus();
+        readonly ConcurrentDictionary<string, ImagePixels> icones = new ConcurrentDictionary<string, ImagePixels>(StringComparer.OrdinalIgnoreCase);
+        readonly ConcurrentDictionary<string, ImagePixels> vignettes = new ConcurrentDictionary<string, ImagePixels>(StringComparer.OrdinalIgnoreCase);
         DateTime maintenant;
 
         public override string Cle { get { return "fichiers"; } }
         public override string Nom { get { return Langue.T("Fichiers", "Files"); } }
         public override Format[] Formats { get { return new[] { Format.Moyen, Format.Grand }; } }
         public override bool ADroite { get { return true; } }
+        public override bool Lent { get { return true; } }   // suivre huit raccourcis prend 30 à 65 ms
         public override TimeSpan Rythme { get { return TimeSpan.FromMinutes(1); } }
         public override Action Ouvrir { get { return delegate { Applications.Lancer(choix == 0 ? "shell:recent" : Dossier(choix)); }; } }
 
@@ -48,8 +53,14 @@ namespace Design.Widgets
         public override void Relire(DateTime t)
         {
             maintenant = t;
-            documents = choix == 0 ? Natif.Recents.Lire(MAX) : Derniers(Dossier(choix), choix == 2 ? VIGNETTES : MAX, choix == 2);
+            int o = choix;
+            var l = new Lus { Onglet = o, Documents = o == 0 ? Natif.Recents.Lire(MAX) : Derniers(Dossier(o), o == 2 ? VIGNETTES : MAX, o == 2) };
+            foreach (var d in l.Documents) if (o == 2) Vignette(d.Chemin); else Icone(d.Chemin);
+            lus = l;
         }
+
+        ImagePixels Vignette(string chemin) { return vignettes.GetOrAdd(chemin, c => Applications.Vignette(c, 128)); }
+        ImagePixels Icone(string chemin) { return icones.GetOrAdd(Path.GetExtension(chemin), e => Applications.IconeApart(chemin, ICONE * 2)); }
 
         // Fichiers les plus récents d'un dossier, sans les téléchargements en cours ni les fichiers cachés.
         public static List<Document> Derniers(string dossier, int n, bool images)
@@ -96,10 +107,10 @@ namespace Design.Widgets
                 if (i == choix) s.Capsule(o, new Couleur(255, 255, 255, .20f));
                 else if (s.Survol("o" + i)) s.Capsule(o, new Couleur(255, 255, 255, .08f));
                 s.Ecrire(Onglets[i], o, Theme.WidgetLegendeGras, i == choix ? Theme.Texte : Theme.Texte2, DirectWrite.ALIGNE_CENTRE);
-                s.Zone("o" + i, o, delegate { if (choix != k) { choix = k; Change(); } });
+                s.Zone("o" + i, o, delegate { if (choix != k) { choix = k; Reglages.Ecrire("fichiers.onglet", k); Change(); } });
             }
             float y = piste.B + 8;
-            var docs = documents;
+            var vus = lus; var docs = vus.Documents;
             if (docs.Count == 0)
             {
                 // Onglet vide : deux lignes fantômes et une consigne.
@@ -110,17 +121,16 @@ namespace Design.Widgets
                     s.Squelette(new RectF(s.G + 20, yl + 4, s.G + 20 + s.L * (i == 0 ? .55f : .38f), yl + 10), Theme.Bleu, .14f);
                 }
                 string[] textes = { Langue.T("Les documents ouverts s’affichent ici", "Documents you open appear here"), Langue.T("Le dossier Téléchargements est vide", "The Downloads folder is empty"), Langue.T("Aucune capture d’écran", "No screenshots") };
-                s.Consigne(new RectF(s.G, y + 48, s.D, s.B), Theme.Bleu, Langue.T("Rien pour l’instant", "Nothing yet"), textes[Math.Min(choix, textes.Length - 1)], null, null);
+                s.Consigne(new RectF(s.G, y + 48, s.D, s.B), Theme.Bleu, Langue.T("Rien pour l’instant", "Nothing yet"), textes[Math.Min(vus.Onglet, textes.Length - 1)], null, null);
                 return;
             }
-            if (choix == 2)
+            if (vus.Onglet == 2)
             {
                 float lv = (s.L - 3 * 8) / 4f, hv = Math.Min(s.B - y - 18, lv * .75f);
                 for (int i = 0; i < docs.Count && i < VIGNETTES; i++)
                 {
                     var d = docs[i]; string c = d.Chemin;
-                    ImagePixels v;
-                    if (!vignettes.TryGetValue(c, out v)) { v = Applications.Vignette(c, 128); vignettes[c] = v; }
+                    ImagePixels v = Vignette(c);
                     var r = new RectF(s.G + i * (lv + 8), y, s.G + i * (lv + 8) + lv, y + hv);
                     s.P.RemplirArrondi(r, 6, new Couleur(255, 255, 255, .08f));
                     if (v != null)
@@ -137,9 +147,8 @@ namespace Design.Widgets
             for (int i = 0; i < docs.Count && y + h <= s.B + 4; i++, y += h)
             {
                 var d = docs[i];
-                string chemin = d.Chemin, ext = Path.GetExtension(chemin);
-                ImagePixels ic;
-                if (!icones.TryGetValue(ext, out ic)) { ic = Applications.Icone(chemin, ICONE * 2); icones[ext] = ic; }
+                string chemin = d.Chemin;
+                ImagePixels ic; icones.TryGetValue(Path.GetExtension(chemin), out ic);   // lue par Relire, hors du dessin
                 var ligne = new RectF(s.G - 6, y, s.D + 6, y + h);
                 if (s.Survol("f:" + chemin)) s.P.RemplirArrondi(ligne, 7, new Couleur(255, 255, 255, .08f));
                 if (ic != null) s.P.Image(ic, new RectF(s.G, y + 3, s.G + ICONE, y + 3 + ICONE), 1);

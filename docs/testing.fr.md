@@ -8,7 +8,7 @@
 powershell -ExecutionPolicy Bypass -File outils\essayer.ps1 -SansIntegration
 ```
 
-Cette commande compile le programme et joue environ 1 900 assertions en une dizaine de secondes, sans toucher au bureau. GitHub
+Cette commande compile le programme et joue environ 2 200 assertions en une dizaine de secondes, sans toucher au bureau. GitHub
 lance la même à chaque proposition. Si Design tourne, seuls les essais sont recompilés, car Windows verrouille un exécutable en
 marche.
 
@@ -28,6 +28,7 @@ Ils se servent de la vraie souris et du vrai clavier : ne touchez pas à la mach
 | `outils\essayer.ps1` | Les essais des règles, puis `essais\integration.ps1` |
 | `essais\integration.ps1` | Lance Design, se sert de la barre, du dock, de l'île, du lanceur et des widgets, puis vérifie que Windows est rendu |
 | `essais\verrou.ps1` | Une fenêtre que Windows refuse de passer devant ne cache pas la barre. À lancer depuis un terminal |
+| `essais\premier_plan.ps1` | La fenêtre choisie passe devant, même quand Windows refuse la première demande |
 | `essais\tailles.ps1` | Toutes les façons de changer la taille d'une fenêtre : double-clic, boutons, Win+flèches, ancrage, plein écran |
 | `essais\corbeille.ps1` | Fichiers, dossiers et épingles lâchés sur la Corbeille du dock |
 | `essais\cartes.ps1` | Widgets glissés, annulés et déposés |
@@ -48,7 +49,8 @@ souris, ou Windows n'a pas présenté le cas).
 powershell -ExecutionPolicy Bypass -File outils\mutants.ps1 -Niveau regles
 ```
 
-Ajoutez `-Modifies` pour ne jouer que les défauts des fichiers changés depuis le dernier commit.
+Ajoutez `-Modifies` pour ne jouer que les défauts des fichiers changés depuis le dernier commit, ou `-Fichiers "Menu.cs,Volet.cs"`
+pour choisir les fichiers.
 
 Chaque ligne de `essais\mutants.txt` décrit un défaut. Le script les introduit un par un dans une copie des sources, et les
 essais doivent échouer à chaque fois. S'ils passent encore, il manque un essai.

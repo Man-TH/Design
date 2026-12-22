@@ -186,10 +186,11 @@ namespace Design.Essais
                 if (i > 0) Verifier(BulleDock.Boite(i - 1).Right + Theme.ApercuEcart == b.Left, "cartes " + (i - 1) + " et " + i + " espacées");
             }
 
-            // Durées minimales des animations du dock.
+            // Durées des animations du dock : lisibles, sans se faire attendre.
             var t = typeof(DockFlottant);
-            Verifier(Constante(t, "DUREE_AGRANDIR") >= 300 && Constante(t, "DUREE_MASQUER") >= 375 && Constante(t, "TAU_GLISSEMENT") >= 135,
-                     "animations du dock à leur rythme ralenti");
+            float agrandir = Constante(t, "DUREE_AGRANDIR"), masquer = Constante(t, "DUREE_MASQUER"), glisser = Constante(t, "TAU_GLISSEMENT");
+            Verifier(agrandir >= 100 && agrandir <= 200 && masquer >= 150 && masquer <= 250 && glisser >= 50 && glisser <= 100,
+                     "animations du dock : vives et lisibles (" + agrandir + ", " + masquer + ", " + glisser + ")");
             DessinWidgets();
             VerreEtJournees();
         }
@@ -442,6 +443,16 @@ namespace Design.Essais
                 sc.Valeur(null, new RectF(10, 10, 110, 40), Theme.WidgetGrand, Theme.Texte, DirectWrite.ALIGNE_FIN);
                 Verifier(toile.Lire(100, 25, 3) > 0 && toile.Lire(20, 25, 3) == 0, "valeur en attente alignée à la fin : forme à droite");
                 // État vide : le bouton passe sous le texte si la place manque, sans sortir de la zone.
+                Reglages.Ecrire("fichiers.onglet", 0);
+                var actions = new Dictionary<string, Action>();
+                Func<Fichiers, bool> peindre = w => { actions.Clear(); w.Peindre(new Scene(p, new RectF(0, 0, 320, 153), Format.Moyen, "fichiers", c => false, (c, z, a) => actions[c] = a)); return true; };
+                peindre(new Fichiers());
+                string onglet = new List<string>(actions.Keys).Find(k => k.EndsWith("o2"));
+                actions[onglet]();
+                Egal("2", Reglages.Texte("fichiers.onglet", ""), "fichiers : l'onglet choisi est gardé");
+                Verifier(new Fichiers().Onglet == 2, "fichiers : il revient au lancement suivant");
+                Reglages.Ecrire("fichiers.onglet", 9);
+                Egal(2, new Fichiers().Onglet, "fichiers : onglet hors bornes ramené");
                 foreach (var f in new[] { Format.Petit, Format.Moyen, Format.Grand })
                 {
                     zones.Clear(); toile.Effacer();

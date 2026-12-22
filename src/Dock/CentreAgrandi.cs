@@ -4,12 +4,13 @@ namespace Design.Dock
 {
     // Centre de l'agrandissement. En temps normal c'est le curseur. Mais quand la souris revient sur le dock
     // à un autre endroit, ou saute de plus d'une case, déplacer le centre d'un coup ferait sauter toutes les
-    // icônes. Il rejoint alors le curseur avec un ressort à amortissement critique : pas de dépassement, et
-    // stable quel que soit l'intervalle entre deux images.
+    // icônes. L'écart se referme alors avec un ressort à amortissement critique : pas de dépassement, et stable
+    // quel que soit l'intervalle entre deux images. Seul l'écart passe par le ressort : un mouvement de la souris
+    // se transmet aussitôt, sinon le centre traînerait derrière elle tant qu'elle bouge.
     public struct CentreAgrandi
     {
-        // Raideur en 1/s : moitié du chemin en 95 ms environ, 95 % en 265 ms.
-        public const float OMEGA = 18f;
+        // Raideur en 1/s : moitié de l'écart en 76 ms environ, 95 % en 215 ms.
+        public const float OMEGA = 22f;
         const float ARRIVEE = .5f, VITESSE_ARRIVEE = 30f;   // px, px/s
 
         public float X;          // centre, à l'écran
@@ -22,6 +23,7 @@ namespace Design.Dock
         public void Suivre(float curseur, float precedent, bool rentree, float ampleur, float portee)
         {
             if (ampleur <= 0) { X = curseur; Vitesse = 0; Libre = false; return; }
+            if (Libre && !rentree && Math.Abs(curseur - precedent) <= portee) { X += curseur - precedent; return; }
             if (Libre) return;
             bool saut = rentree ? Math.Abs(curseur - X) > 1f : Math.Abs(curseur - precedent) > portee;
             if (saut) Libre = true;

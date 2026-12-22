@@ -51,7 +51,7 @@ namespace Design.Essais
             int vus = 0, oublies = 0, masquee = 0;
             var r2 = Ile.ElementsMenu(EtatMedia.Aucun, 4, rien, rien, rien, delegate { vus++; }, delegate { oublies++; }, delegate { masquee++; }, null);
             var voir = r2.Find(e => e.Libelle == "Activités récentes");
-            Verifier(voir != null && voir.Raccourci == "4", "île avec des récents : les revoir, leur nombre en marge");
+            Verifier(voir != null && voir.Detail == "4" && voir.ADroite == null, "île avec des récents : les revoir, leur nombre en marge, jamais dessiné comme une touche");
             voir.Action(); r2.Find(e => e.Libelle == "Oublier les activités récentes").Action(); r2[r2.Count - 1].Action();
             Verifier(vus == 1 && oublies == 1 && masquee == 1, "île : revoir, oublier et masquer mènent chacun à leur action");
             Egal("Masquer l’île active", r2[r2.Count - 1].Libelle, "île : masquer en dernier");

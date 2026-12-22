@@ -39,6 +39,7 @@ namespace Design
 
         public static void SiLent(long debut, string quoi, int msg)
         {
+            Interface.RelevesImages.Autre(System.Diagnostics.Stopwatch.GetTimestamp() - debut, quoi, msg);
             long ms = (System.Diagnostics.Stopwatch.GetTimestamp() - debut) * 1000 / System.Diagnostics.Stopwatch.Frequency;
             if (ms >= LENT_MS) Info("Lent : " + quoi + ", message 0x" + msg.ToString("X") + ", traité en " + ms + " ms");
         }

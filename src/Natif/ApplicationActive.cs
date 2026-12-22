@@ -15,6 +15,8 @@ namespace Design.Natif
         public bool PleinEcran { get; private set; }
         // Zone de l'écran surveillée (celle de l'île) et fenêtre au premier plan qui la recouvre.
         public event Action Change;
+        // L'Explorateur a donné le premier plan à sa barre cachée ; rend vrai si Design s'en charge.
+        public Func<bool> BarreCachee;
 
         Win32.WinEventProc rappelPremierPlan, rappelPosition, rappelDisparition;
         IntPtr crochetPremierPlan, crochetPosition, crochetDisparition;
@@ -39,7 +41,7 @@ namespace Design.Natif
             };
             rappelPosition = delegate(IntPtr hk, uint evt, IntPtr h, int obj, int enf, uint fil, uint t)
             {
-                if (obj == OBJID_WINDOW && h == Fenetre) Evaluer(Fenetre);
+                if (obj == OBJID_WINDOW && h == Fenetre && h != IntPtr.Zero) RejugerPleinEcran();
             };
             // Une fenêtre qui se ferme ou se cache peut ne laisser personne au premier plan, donc aucun
             // événement : on relit, et on revient au bureau s'il n'y a rien. Si elle réapparaît (un jeu qui
@@ -120,20 +122,45 @@ namespace Design.Natif
             int pid; Win32.GetWindowThreadProcessId(h, out pid);
             if (pid == Process.GetCurrentProcess().Id) return;   // nos menus ne changent pas l'application active
             string classe = Win32.Classe(h);
+            if (classe == "Shell_TrayWnd" && BarreCachee != null && BarreCachee()) return;
             string chemin = Win32.CheminProcessus(pid);
             string exe = chemin == null ? "" : Path.GetFileName(chemin).ToLowerInvariant();
             bool bureau = EstBureau(classe);
-            Win32.RECT r; Win32.GetWindowRect(h, out r);
-            long style = (long)Win32.GetWindowLongPtr(h, Win32.GWL_STYLE);
-            bool montree = Win32.Montree(h);
-            bool plein = !bureau && EstPleinEcran(r, Win32.EcranPrincipal(), montree, Win32.IsZoomed(h), style,
-                                                  Win32.GetProp(h, "NonRudeHWND") != IntPtr.Zero);
-            string nom = bureau ? Bureau : NomAffiche(chemin, exe);
+            bool plein = !bureau && Couvre(h, exe);
+            string nom = bureau ? Bureau : NomConnu(chemin, exe);
             SuivrePosition(pid);
             bool change = h != Fenetre || nom != Nom || plein != PleinEcran;
-            if (plein != PleinEcran) Journal.Info("Plein écran : " + (plein ? "oui (" + exe + " " + r + " style " + style.ToString("X8") + ")" : "non (" + exe + ")"));
             Fenetre = h; Nom = nom; Exe = bureau ? "" : exe; PleinEcran = plein;
             if (change) Annoncer();
+        }
+
+        // Une fenêtre qu'on déplace annonce sa position des dizaines de fois par seconde : ni son nom ni son programme
+        // n'ont changé, on ne relit que le plein écran.
+        void RejugerPleinEcran()
+        {
+            bool plein = Nom != Bureau && Couvre(Fenetre, Exe);
+            if (plein == PleinEcran) return;
+            PleinEcran = plein;
+            Annoncer();
+        }
+
+        bool Couvre(IntPtr h, string exe)
+        {
+            Win32.RECT r; Win32.GetWindowRect(h, out r);
+            long style = (long)Win32.GetWindowLongPtr(h, Win32.GWL_STYLE);
+            bool plein = EstPleinEcran(r, Win32.EcranPrincipal(), Win32.Montree(h), Win32.IsZoomed(h), style, Win32.GetProp(h, "NonRudeHWND") != IntPtr.Zero);
+            if (plein != PleinEcran) Journal.Info("Plein écran : " + (plein ? "oui (" + exe + " " + r + " style " + style.ToString("X8") + ")" : "non (" + exe + ")"));
+            return plein;
+        }
+
+        // Le nom d'un programme se lit dans son fichier : une fois par programme suffit.
+        static readonly System.Collections.Generic.Dictionary<string, string> noms = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public static string NomConnu(string chemin, string exe)
+        {
+            string n;
+            if (chemin == null) return NomAffiche(null, exe);
+            if (!noms.TryGetValue(chemin, out n)) { n = NomAffiche(chemin, exe); noms[chemin] = n; }
+            return n;
         }
 
         // La position n'est suivie que pour le processus au premier plan : un seul abonnement à la fois.

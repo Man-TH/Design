@@ -6,6 +6,7 @@ Installing, quitting and changing the language are covered in the [README](../RE
 
 - [Top bar](#top-bar)
 - [Dock](#dock)
+- [Keyboard](#keyboard)
 - [Launcher](#launcher)
 - [Live island](#live-island)
 - [Widgets](#widgets)
@@ -29,13 +30,17 @@ On the right, from left to right:
 | Magnifier | [Launcher](#launcher) | Right-click for Windows search |
 | Clock | Notifications and calendar | Right-click for notification settings |
 
+Hover over an icon to see its name, its current state and its Windows shortcut.
+
 In any menu, the arrow keys move the selection, → opens a submenu, ← closes it, Home and End jump to the first and last
-command, and Enter or Space confirms.
+command, and Enter or Space confirms. Typing a letter goes to the next command that starts with it. A menu taller than the screen
+scrolls with the wheel, the arrow keys, or by resting the pointer on the arrow at either end.
 
 ## Dock
 
 The dock has two sections separated by a divider. The Recycle Bin and your left-hand pins come first; the main pins are on the
-right, followed by open apps that are not pinned. A dot marks apps that have a window.
+right, followed by open apps that are not pinned. A dot marks apps that have a window, and a short bar the
+one in front.
 
 **Mouse**
 
@@ -62,7 +67,25 @@ progress bar turns yellow when paused and red on error. An app that wants your a
 turn magnification and auto-hide on or off. With auto-hide, maximized windows use the full height, and the dock comes back when
 the pointer touches the bottom of the screen.
 
+**Back to defaults.** Double-click the background, an end or the divider to return to the original size; double-click again to get
+yours back. Double-clicking a slider in a menu resets it too. Default settings, in the dock's right-click menu and in the system
+menu under Design, resets everything in that menu, then offers to restore your settings. Pins and notes are never touched.
+
 On first launch, the pins are copied from the Windows taskbar.
+
+## Keyboard
+
+Win+T goes to the dock and Win+B to the bar.
+
+| Key | Effect |
+|---|---|
+| ← and →, Home, End | Move from one item to the next, or to either end |
+| A letter | Next item whose name starts with it |
+| Enter or Space | Same as a click |
+| ↓ in the bar | Open the menu |
+| ↑ in the dock, or the Menu key | Right-click menu |
+| Tab | Switch between the bar and the dock |
+| Esc | Return to the app you were in |
 
 ## Launcher
 
@@ -137,7 +160,7 @@ With the keyboard, the arrow keys, Home and End change the selection, Enter adds
 keeps its data.
 
 **On the desktop.** Drag a widget to move it; Esc cancels. Click it to open the matching Windows tool. Right-click it to change its
-size, remove it or go back to the original layout.
+size, remove it or go back to the original layout. The same command then brings your own layout back.
 
 | Family | Widgets |
 |---|---|

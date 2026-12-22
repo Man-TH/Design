@@ -411,12 +411,16 @@ namespace Design.Capsule
             }
         }
 
-        readonly Dictionary<string, ImagePixels> iconesSources = new Dictionary<string, ImagePixels>();
+        readonly IconesApart iconesSources;
+        readonly Dictionary<string, ImagePixels> reduites = new Dictionary<string, ImagePixels>();
+
+        // Null tant que l'icône n'est pas lue ; l'île se redessine à son arrivée.
         ImagePixels IconeSource(string source)
         {
-            ImagePixels i;
-            if (string.IsNullOrEmpty(source)) return null;
-            if (!iconesSources.TryGetValue(source, out i)) { i = Applications.Icone(source, Theme.CapsuleMini); iconesSources[source] = i; }
+            ImagePixels i = null;
+            if (string.IsNullOrEmpty(source) || reduites.TryGetValue(source, out i)) return i;
+            iconesSources.Demander(source, lue => reduites[source] = lue.Reduite(Theme.CapsuleMini));
+            reduites.TryGetValue(source, out i);
             return i;
         }
 

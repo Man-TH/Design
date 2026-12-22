@@ -43,8 +43,19 @@ public static class C {
   [StructLayout(LayoutKind.Sequential)] struct R { public int L, T, Ri, B; }
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
+  // Rectangle dessiné : pendant un mouvement, une fenêtre de Design est plus grande que ce qu'elle montre.
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int RegisterWindowMessage(string s);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, int m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
+  static readonly int cadre = RegisterWindowMessage("Design.Diagnostic.Cadre");
+  static bool Dessine(IntPtr h, out R r) {
+    var c = new System.Text.StringBuilder(64); GetClassName(h, c, 64); IntPtr p, t;
+    if (c.ToString() != "Design.Surface" || SendMessageTimeout(h, cadre, IntPtr.Zero, IntPtr.Zero, 2, 1000, out p) == IntPtr.Zero
+        || SendMessageTimeout(h, cadre, new IntPtr(1), IntPtr.Zero, 2, 1000, out t) == IntPtr.Zero || (long)t == 0) return GetWindowRect(h, out r);
+    int o = (int)(long)p, d = (int)(long)t; r = new R(); r.L = (short)(o & 0xFFFF); r.T = (short)(o >> 16); r.Ri = r.L + (d & 0xFFFF); r.B = r.T + (d >> 16); return true;
+  }
   // Largeur du fond du dock à l'écran, 0 s'il manque.
-  public static int LargeurFond() { IntPtr f = FindWindow(null, "Design.DockFond"); R r; return f != IntPtr.Zero && GetWindowRect(f, out r) ? r.Ri - r.L : 0; }
+  public static int LargeurFond() { IntPtr f = FindWindow(null, "Design.DockFond"); R r; return f != IntPtr.Zero && Dessine(f, out r) ? r.Ri - r.L : 0; }
   public static IntPtr RacineSous(int x, int y) { return GetAncestor(WindowFromPoint(new System.Drawing.Point(x, y)), 2); }
   public static string Titre(IntPtr h) { var s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
   public static void PremierPlan(IntPtr h) {
@@ -58,7 +69,9 @@ public static class C {
 $echecs = 0; $reussis = 0; $nonJuge = $false
 function Verifier($c, [string]$quoi) { if ($c -is [array]) { throw "Verifier : condition à plusieurs valeurs : $quoi" }; $c = [bool]$c; if ($c) { $script:reussis++ } else { $script:echecs++; "ÉCHEC : $quoi" } }
 function Attendre([scriptblock]$c, [int]$ms = 4000) { $fin = (Get-Date).AddMilliseconds($ms); while ((Get-Date) -lt $fin) { if (& $c) { return $true }; Start-Sleep -Milliseconds 100 }; return [bool](& $c) }
-function Lignes { @(Get-Content $journal -Encoding UTF8) }
+# Design écrit ce fichier pendant qu'on le lit : une lecture refusée se retente.
+function LignesDe([string]$f) { for ($i = 0; ; $i++) { try { return @(Get-Content $f -Encoding UTF8 -ErrorAction Stop) } catch { if ($i -ge 40) { throw }; Start-Sleep -Milliseconds 25 } } }
+function Lignes { @(LignesDe $journal) }
 # Place au repos d'un élément, d'après la dernière disposition notée au journal.
 function CaseDe([string]$id) {
   $l = (Lignes | Select-String 'Dock : disposition' | Select-Object -Last 1).Line

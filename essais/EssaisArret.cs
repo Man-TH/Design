@@ -168,6 +168,8 @@ namespace Design.Essais
         static void ToucheBoiteArret()
         {
             var faits = new List<string>();
+            string reglages = System.IO.Path.Combine(Journal.Dossier, "reglages.txt");
+            Reglages.Ecrire("arret.rouvrir", 1);
             var boite = new BoiteArret();
             boite.Executer = (a, r) => { faits.Add(a + (r ? "+" : "-")); return true; };
             // Ouvre la boîte, envoie les touches, rend le choix exécuté et dit si la boîte est restée
@@ -185,15 +187,41 @@ namespace Design.Essais
             try
             {
                 Egal("Eteindre+|fermée", jouer(new[] { ENTREE }), "boîte d'arrêt : Entrée éteint par défaut, applications rouvertes");
+                const int BAS = 0x28;
+                Egal("FermerSession+|fermée", jouer(new[] { BAS, BAS, ENTREE }), "boîte d'arrêt : ↓ ↓ Entrée ferme la session");
+                Egal("|fermée", jouer(new[] { BAS, BAS, DROITE, ENTREE }), "boîte d'arrêt : « Annuler » s'atteint au clavier et n'arrête rien");
+                Egal("|ouverte", jouer(new[] { BAS, ENTREE, ENTREE }), "boîte d'arrêt : Entrée sur la case ne ferme pas la boîte");
+                Egal("FermerSession+|fermée", jouer(new[] { BAS, BAS, ESPACE }), "boîte d'arrêt : Espace active « Fermer la session »");
+                Egal("|fermée", jouer(new[] { BAS, BAS, DROITE, ESPACE }), "boîte d'arrêt : Espace active « Annuler »");
+                Egal("FermerSession+|fermée", jouer(new[] { BAS, TAB, ENTREE }), "boîte d'arrêt : Tab passe de la case à « Fermer la session »");
+                Egal(2, BoiteArret.Voisine(0, TAB, true), "boîte d'arrêt : Maj+Tab recule d'une tuile, en boucle");
+                Egal(5, BoiteArret.Voisine(3, TAB, true), "boîte d'arrêt : Maj+Tab recule aussi en bas");
+                Egal(3, BoiteArret.Voisine(5, TAB, false), "boîte d'arrêt : Tab boucle en bas");
                 Egal("Redemarrer+|fermée", jouer(new[] { GAUCHE, ENTREE }), "boîte d'arrêt : ← puis Entrée redémarre");
                 Egal("Veille+|fermée", jouer(new[] { GAUCHE, GAUCHE, GAUCHE, GAUCHE, ENTREE }), "boîte d'arrêt : ← s'arrête à la première tuile");
                 Egal("Veille+|fermée", jouer(new[] { DROITE, ENTREE }), "boîte d'arrêt : → depuis la dernière tuile revient à la première");
                 Egal("Redemarrer+|fermée", jouer(new[] { TAB, TAB, ENTREE }), "boîte d'arrêt : Tab avance comme →");
                 Egal("Eteindre-|fermée", jouer(new[] { ESPACE, ENTREE }), "boîte d'arrêt : Espace décoche « rouvrir les applications »");
-                Egal("Eteindre+|fermée", jouer(new[] { ESPACE, ESPACE, ENTREE }), "boîte d'arrêt : Espace deux fois la recoche");
+                Egal("Eteindre-|fermée", jouer(new[] { ENTREE }), "boîte d'arrêt : la case décochée le reste à l'ouverture suivante");
+                using (var autre = new BoiteArret())
+                {
+                    string recu = null;
+                    autre.Executer = (a, r) => { recu = a + (r ? "+" : "-"); return true; };
+                    autre.Ouvrir(); Win32.SendMessage(autre.Hwnd, Win32.WM_KEYDOWN, new IntPtr(ENTREE), IntPtr.Zero);
+                    Egal("Eteindre-", recu, "boîte d'arrêt : une autre boîte lit le même choix");
+                }
+                Egal("Eteindre-|fermée", jouer(new[] { ESPACE, ESPACE, ENTREE }), "boîte d'arrêt : Espace deux fois rend le choix d'avant");
+                // Un antivirus tient le fichier pendant que l'utilisateur recoche et éteint : l'arrêt attend l'écriture.
+                Sauvegarde.Vider(5000);
+                bool ecrit = false;
+                boite.Executer = (a, r) => { ecrit = new List<string>(System.IO.File.ReadAllLines(reglages)).Contains("arret.rouvrir=1"); faits.Add(a + (r ? "+" : "-")); return true; };
+                var tenu = System.IO.File.Open(reglages, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.Read);
+                System.Threading.ThreadPool.QueueUserWorkItem(delegate { System.Threading.Thread.Sleep(120); tenu.Dispose(); });
+                Egal("Eteindre+|fermée", jouer(new[] { ESPACE, ENTREE }), "boîte d'arrêt : recochée, elle sert aussitôt");
+                Verifier(ecrit, "boîte d'arrêt : le choix est sur le disque avant l'arrêt de Windows");
                 Egal("|fermée", jouer(new[] { GAUCHE, ECHAP }), "boîte d'arrêt : Échap ferme sans rien exécuter");
                 Egal("|ouverte", jouer(new[] { 0x41, 0x70 }), "boîte d'arrêt : une autre touche ne fait rien");
-                Egal("Eteindre+|fermée", jouer(new[] { ENTREE }), "boîte d'arrêt : rouverte, elle revient à « Éteindre » coché");
+                Egal("Eteindre+|fermée", jouer(new[] { ENTREE }), "boîte d'arrêt : rouverte, elle revient à « Éteindre »");
             }
             finally { boite.Dispose(); }
         }

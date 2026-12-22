@@ -91,6 +91,7 @@ namespace Design.Widgets
                         ElementMenu.Sous(Langue.T("Taille", "Size"), "", tailles), ElementMenu.Ligne(Langue.T("Supprimer le widget", "Remove widget"), null, "\uE74D", Rien), ElementMenu.Separation(),
                         ElementMenu.Ligne(Langue.T("Ajouter des widgets…", "Add widgets…"), null, "\uE710", Rien),
                         ElementMenu.Ligne(Langue.T("Disposition d’origine", "Reset layout"), null, "", Rien), ElementMenu.Ligne(Langue.T("Retirer les widgets du bureau", "Remove widgets from desktop"), null, "", Rien) };
+                    widget[0].Detail = Langue.T("Moyen", "Medium"); widget[1].Danger = true;
                     var fenetre = new List<ElementMenu> {
                         ElementMenu.Entete(Langue.T("Fenêtre", "Window")), ElementMenu.Ligne(Langue.T("Réduire", "Minimize"), "Win+Bas", Rien), ElementMenu.Ligne(Langue.T("Agrandir", "Maximize"), "Win+Haut", Rien),
                         ElementMenu.Ligne(Langue.T("Fermer la fenêtre", "Close window"), "Alt+F4", Rien), ElementMenu.Separation(),
@@ -109,7 +110,7 @@ namespace Design.Widgets
                 var systeme = global::Design.Barre.MenusBarre.Systeme(Rien, () => true, o => { }, () => true, o => { }, Rien, Rien, Reglables());
                 int iB = systeme.FindIndex(e => e.Libelle == "Design");
                 var ms = PeindreMenu(p, systeme, MARGE, yM, Theme.MenuLargeurMin, iB, iB);
-                PeindreMenu(p, systeme[iB].SousMenu, ms.D - Theme.SousMenuChevauchement, yM + Menu.HauteurListe(systeme.GetRange(0, iB)) - 6, Theme.SousMenuLargeurMin, -1, -1);
+                PeindreMenu(p, systeme[iB].SousMenu, ms.D - Theme.SousMenuChevauchement, yM + LignesMenu.HauteurListe(systeme.GetRange(0, iB)) - 6, Theme.SousMenuLargeurMin, -1, -1);
                 var lecture = new EtatMedia { Present = true, EnLecture = true, PeutBasculer = true, PeutSuivant = true, Source = "Spotify.exe" };
                 lecture.Sources.Add(new SourceMedia { Cle = "a", Source = "Spotify.exe", Titre = Langue.T("Morceau", "Track"), EnLecture = true });
                 lecture.Sources.Add(new SourceMedia { Cle = "b", Source = "chrome.exe", Titre = "YouTube", EnLecture = false });
@@ -118,7 +119,7 @@ namespace Design.Widgets
                 int iM = ile.FindIndex(e => e.Libelle == Langue.T("Lecture sur", "Playing on"));
                 float xi = ms.D + Theme.SousMenuLargeurMin + 80;
                 var mi = PeindreMenu(p, ile, xi, yM, 240, iM, iM);
-                PeindreMenu(p, ile[iM].SousMenu, mi.D - Theme.SousMenuChevauchement, yM + Menu.HauteurListe(ile.GetRange(0, iM)) - 6, Theme.SousMenuLargeurMin, 1, -1);
+                PeindreMenu(p, ile[iM].SousMenu, mi.D - Theme.SousMenuChevauchement, yM + LignesMenu.HauteurListe(ile.GetRange(0, iM)) - 6, Theme.SousMenuLargeurMin, 1, -1);
                 // Boîte d'arrêt, « Redémarrer » choisi, une tuile survolée.
                 float yA = yM + MENUS;
                 p.Ecrire(Langue.T("Boîte « Redémarrer ou arrêter » (Redémarrer visé, Veille survolée)", "“Restart or shut down” box (Restart focused, Sleep hovered)"), new RectF(MARGE, yA - LEGENDE, largeur, yA - 4), Theme.WidgetLegende, Theme.Texte2);
@@ -146,10 +147,10 @@ namespace Design.Widgets
 
         static RectF PeindreMenu(Pinceau p, List<ElementMenu> l, float x, float y, float largeurMin, int selection, int sousOuvert)
         {
-            var r = new RectF(x, y, x + (float)Math.Ceiling(Menu.LargeurListe(l, largeurMin)), y + (float)Math.Ceiling(Menu.HauteurListe(l)));
+            var r = new RectF(x, y, x + (float)Math.Ceiling(LignesMenu.LargeurListe(l, largeurMin)), y + (float)Math.Ceiling(LignesMenu.HauteurListe(l)));
             p.Ombre(r, Theme.MenuRayon, Theme.OmbreDecalage, Theme.OmbreFlou, Theme.Ombre);
             Volet.PeindreVerre(p, r, Theme.MenuRayon, Theme.MenuFond, Theme.MenuBord, null);
-            Menu.Peindre(p, r, l, selection, sousOuvert);
+            LignesMenu.Peindre(p, r, l, selection, sousOuvert);
             return r;
         }
 

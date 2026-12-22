@@ -17,6 +17,8 @@ namespace Design.Widgets
         public override string Cle { get { return "lecture"; } }
         public override string Nom { get { return Langue.T("Lecture en cours", "Now playing"); } }
         public override Format[] Formats { get { return new[] { Format.Moyen, Format.Petit }; } }
+        // L'avancée affichée compte les secondes.
+        public override TimeSpan Rythme { get { return m.Present && m.EnLecture && m.Duree > TimeSpan.Zero ? TimeSpan.FromSeconds(1) : TimeSpan.Zero; } }
         public override Action Ouvrir { get { return delegate { if (m.Present && !string.IsNullOrEmpty(m.Source)) Fenetres.MontrerOuLancer(m.Source); }; } }
 
         // Sans île, dans la planche des widgets : rien en lecture.

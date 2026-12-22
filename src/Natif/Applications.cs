@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -73,7 +74,20 @@ namespace Design.Natif
             return exe != null && Chemins.MemeChemin(exe, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"));
         }
 
+        // Un nom lu reste connu : Windows met jusqu'à 27 ms à le donner, soit trois images au survol d'une icône.
+        // Un identifiant qu'il ne connaît pas encore n'est pas retenu.
+        static readonly ConcurrentDictionary<string, string> nomsLus = new ConcurrentDictionary<string, string>();
         public static string Nom(string id)
+        {
+            string n;
+            if (string.IsNullOrEmpty(id)) return LireNom(id);
+            if (nomsLus.TryGetValue(id, out n)) return n;
+            n = LireNom(id);
+            if (!string.IsNullOrEmpty(n) && n != id) nomsLus[id] = n;
+            return n;
+        }
+
+        static string LireNom(string id)
         {
             // Un exécutable porte le nom de sa description (« Windows PowerShell »), pas celui de son
             // fichier.
@@ -149,6 +163,20 @@ namespace Design.Natif
             }
         }
 
+        // Hors du fil du dessin. Windows, occupé, refuse parfois une icône qu'il rend l'instant d'après ; un refus
+        // gardé laisserait la case vide jusqu'à la fermeture.
+        public static ImagePixels IconeApart(string id, int taille) { return Insister(() => Icone(id, taille), 150); }
+
+        public static T Insister<T>(Func<T> lire, int pauseMs) where T : class
+        {
+            for (int essai = 1; ; essai++)
+            {
+                var r = lire();
+                if (r != null || essai == 3) return r;
+                System.Threading.Thread.Sleep(pauseMs);
+            }
+        }
+
         // Vignette d'une image ou d'une vidéo, dans un carré de « taille » sans déformation. À défaut,
         // l'icône du type.
         public static ImagePixels Vignette(string chemin, int taille)
@@ -173,6 +201,7 @@ namespace Design.Natif
         public static void Lancer(string id)
         {
             Lancement.Ouvrir(new ProcessStartInfo(Analyse(id)) { UseShellExecute = true }, Langue.T("Lancement de ", "Launching ") + id);
+            if (EstApplication(id)) PremierPlan.SuivreLancement(id);
         }
 
         // Toutes les applications du menu Démarrer, Microsoft Store compris, dans l'ordre de Windows. Les

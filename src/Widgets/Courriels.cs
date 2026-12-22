@@ -18,6 +18,7 @@ namespace Design.Widgets
         public override Format[] Formats { get { return new[] { Format.Moyen, Format.Grand }; } }
         public override bool ADroite { get { return true; } }
         public override bool Lent { get { return true; } }
+        public override bool SuitLHeure { get { return true; } }
         public override TimeSpan Rythme { get { return TimeSpan.FromMinutes(5); } }
         public override Action Ouvrir { get { return delegate { Applications.Lancer("outlook.exe"); }; } }
 

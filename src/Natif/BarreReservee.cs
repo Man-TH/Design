@@ -1,17 +1,25 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace Design.Natif
 {
     // Réserve une bande d'écran à une fenêtre (« appbar ») : les fenêtres agrandies s'arrêtent à son bord.
     // Windows prévient aussi quand une application passe en plein écran ou qu'une autre barre bouge.
+    // Les demandes partent sur FilBarres ; leur résultat revient par le message de rappel, sur le fil de
+    // l'interface, où tous les événements sont levés.
     public sealed class BarreReservee
     {
         public static readonly int MessageRappel = Win32.RegisterWindowMessage("Design.BarreReservee");
+        const int REPONSE = 0x100;   // au-delà des avis de Windows (ABN_*)
         readonly IntPtr hwnd;
         readonly int bord;
-        int epaisseur;
-        bool inscrite, voulue, enCours;
+        volatile int epaisseur;
+        bool voulue;                 // fil de l'interface
+        bool inscrite, posee;        // FilBarres
+        Win32.RECT derniere;         // FilBarres ; lue par l'interface sous verrou
+        readonly object verrou = new object();
+        int demandee;                // 1 : une question de place attend déjà son tour
         public event Action<bool> PleinEcran;
         public event Action<Win32.RECT> Placee;
         public event Action Avis;   // une barre réservée (la nôtre ou celle d'un autre programme) a changé de place
@@ -23,16 +31,31 @@ namespace Design.Natif
         // un avis, et on tournerait en boucle.
         public static Action Ecarter, Revenir, Annoncer;
 
-        public static IntPtr Envoyer(int message, ref Win32.APPBARDATA d)
+        public delegate IntPtr Appel(int message, ref Win32.APPBARDATA d);
+        public static Appel Appeler = Win32.SHAppBarMessage;
+
+        // Sur FilBarres seulement.
+        static IntPtr Envoyer(int message, ref Win32.APPBARDATA d)
         {
             if (Ecarter != null) Ecarter();
-            try { return Win32.SHAppBarMessage(message, ref d); }
+            try { return Appeler(message, ref d); }
             finally
             {
                 if (Revenir != null) Revenir();
                 if (message != Win32.ABM_QUERYPOS && Annoncer != null) Annoncer();
             }
         }
+
+        // Demande sur la barre de Windows elle-même, avec sa réponse. Deux secondes au plus.
+        public static IntPtr Demander(int message, Win32.APPBARDATA d)
+        {
+            IntPtr r = IntPtr.Zero;
+            if (!FilBarres.Attendre(delegate { r = Envoyer(message, ref d); }, 2000)) Journal.Erreur("L'Explorateur ne répond pas (demande " + message + ")");
+            return r;
+        }
+
+        // Attend que les places demandées soient prises, avant de lire la zone de travail.
+        public static void Attendre() { FilBarres.Attendre(delegate { }, 2000); }
 
         public BarreReservee(IntPtr hwnd, int bord, int epaisseur)
         {
@@ -47,25 +70,28 @@ namespace Design.Natif
         public void Inscrire()
         {
             voulue = true;
-            if (inscrite) return;
-            var d = Donnees();
-            inscrite = Envoyer(Win32.ABM_NEW, ref d) != IntPtr.Zero;
-            posee = false;
-            if (!inscrite) Journal.Erreur("Réservation d'espace refusée par Windows");
-            Positionner();
+            FilBarres.Poster(delegate
+            {
+                if (inscrite) return;
+                var d = Donnees();
+                inscrite = Envoyer(Win32.ABM_NEW, ref d) != IntPtr.Zero;
+                posee = false;
+                if (!inscrite) Journal.Erreur("Réservation d'espace refusée par Windows");
+                Fixer();
+            });
         }
 
         // Demande le rectangle voulu sur l'écran principal, laisse Windows l'ajuster aux autres barres, puis
-        // le fixe.
+        // le fixe. Une demande qui attend encore son tour lira la dernière épaisseur : inutile d'en ajouter une.
         public void Positionner()
         {
-            if (!inscrite || enCours) return;
-            enCours = true;
-            try { Fixer(); } finally { enCours = false; }
+            if (Interlocked.Exchange(ref demandee, 1) == 1) return;
+            FilBarres.Poster(delegate { Interlocked.Exchange(ref demandee, 0); Fixer(); });
         }
 
         void Fixer()
         {
+            if (!inscrite) return;
             var ecran = Win32.EcranPrincipal();
             var d = Donnees();
             d.rc = Calculer(ecran, bord, epaisseur);
@@ -73,8 +99,9 @@ namespace Design.Natif
             d.rc = Ajuster(d.rc, bord, epaisseur);
             if (!DoitPoser(posee, derniere, d.rc)) return;
             Envoyer(Win32.ABM_SETPOS, ref d);
-            posee = true; derniere = d.rc;
-            if (Placee != null) Placee(d.rc);
+            posee = true;
+            lock (verrou) derniere = d.rc;
+            Win32.PostMessage(hwnd, MessageRappel, new IntPtr(REPONSE), IntPtr.Zero);
         }
 
         // Windows prévient toutes les barres dès que l'une se place. Reposer une place inchangée relancerait
@@ -84,8 +111,6 @@ namespace Design.Natif
             return !posee || derniere.Left != voulue.Left || derniere.Top != voulue.Top
                 || derniere.Right != voulue.Right || derniere.Bottom != voulue.Bottom;
         }
-        bool posee;
-        Win32.RECT derniere;
 
         public static Win32.RECT Calculer(Win32.RECT ecran, int bord, int epaisseur)
         {
@@ -108,6 +133,12 @@ namespace Design.Natif
             switch ((int)(long)w)
             {
                 case Win32.ABN_POSCHANGED: Positionner(); if (Avis != null) Avis(); break;
+                case REPONSE:
+                    Win32.RECT place;
+                    lock (verrou) place = derniere;
+                    if (Placee != null) Placee(place);
+                    if (Avis != null) Avis();
+                    break;
                 case Win32.ABN_FULLSCREENAPP: if (PleinEcran != null) PleinEcran(l != IntPtr.Zero); break;
             }
         }
@@ -124,16 +155,19 @@ namespace Design.Natif
         public void Reinscrire()
         {
             if (!voulue) return;
-            inscrite = false;
+            FilBarres.Poster(delegate { inscrite = false; });
             Inscrire();
         }
 
         public void Retirer()
         {
             voulue = false;
-            if (!inscrite) return;
-            var d = Donnees(); Envoyer(Win32.ABM_REMOVE, ref d);
-            inscrite = false; posee = false;
+            FilBarres.Poster(delegate
+            {
+                if (!inscrite) return;
+                var d = Donnees(); Envoyer(Win32.ABM_REMOVE, ref d);
+                inscrite = false; posee = false;
+            });
         }
     }
 }

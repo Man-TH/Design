@@ -6,6 +6,7 @@ L'installation, l'arrêt et le choix de la langue sont dans le [README](../READM
 
 - [Barre du haut](#barre-du-haut)
 - [Dock](#dock)
+- [Clavier](#clavier)
 - [Lanceur](#lanceur)
 - [Île active](#île-active)
 - [Widgets](#widgets)
@@ -30,14 +31,17 @@ quitte le programme.
 | Loupe | [Lanceur](#lanceur) | Clic droit : recherche de Windows |
 | Heure | Notifications et calendrier | Clic droit : paramètres des notifications |
 
+Survolez une icône pour voir son nom, son état et son raccourci Windows.
+
 Dans tous les menus, les flèches déplacent la sélection, → ouvre un sous-menu, ← le referme, Début et Fin vont à la première et à
-la dernière commande, Entrée ou Espace valide.
+la dernière commande, Entrée ou Espace valide. Une lettre mène à la prochaine commande qui commence par elle. Un menu plus haut que
+l'écran défile à la molette, aux flèches, ou quand la souris reste sur la flèche d'un de ses bouts.
 
 ## Dock
 
 Le dock a deux sections, de part et d'autre d'un séparateur. À gauche, la Corbeille puis les épingles que vous y rangez ; à
 droite, les épingles principales, suivies des applications ouvertes non épinglées. Un point signale une application qui a une
-fenêtre.
+fenêtre, une barrette celle qui est devant.
 
 **Souris**
 
@@ -65,7 +69,26 @@ trois fois.
 droit sur le fond active ou non l'agrandissement et le masquage automatique. Avec le masquage, les fenêtres agrandies prennent
 toute la hauteur, et le dock revient quand la souris touche le bas de l'écran.
 
+**Retour à l'origine.** Un double-clic sur le fond, un bout ou le séparateur rend la taille d'origine ; un second vous rend la
+vôtre. Un double-clic sur un curseur de menu le remet aussi à l'origine. « Réglages d'origine », dans le clic droit du dock et dans
+le menu système sous Design, remet tous les réglages de ce menu, puis propose de reprendre les vôtres. Les épingles et les notes ne
+sont jamais touchées.
+
 Au premier lancement, les épingles sont reprises de la barre des tâches de Windows.
+
+## Clavier
+
+Win+T mène au dock et Win+B à la barre.
+
+| Touche | Effet |
+|---|---|
+| ← et →, Début, Fin | Passer d'un élément à l'autre, ou aller à un bout |
+| Une lettre | Élément suivant dont le nom commence par elle |
+| Entrée ou Espace | Comme un clic |
+| ↓ dans la barre | Ouvrir le menu |
+| ↑ dans le dock, ou la touche Menu | Menu du clic droit |
+| Tab | Passer de la barre au dock, et retour |
+| Échap | Revenir à l'application où vous étiez |
 
 ## Lanceur
 
@@ -142,7 +165,7 @@ pour l'ajouter. Survolez un widget et cliquez sur − pour le retirer. Tapez pou
 Au clavier, les flèches, Début et Fin déplacent la sélection, Entrée ajoute le widget et Suppr le retire. Ses données sont gardées.
 
 **Sur le bureau.** Glissez un widget pour le déplacer ; Échap annule. Un clic ouvre l'outil de Windows correspondant. Un clic droit
-permet de changer sa taille, de le retirer ou de revenir à la disposition d'origine.
+permet de changer sa taille, de le retirer ou de revenir à la disposition d'origine. La même commande vous rend ensuite la vôtre.
 
 | Famille | Widgets |
 |---|---|

@@ -17,6 +17,7 @@ namespace Design.Widgets
         public virtual Format[] Formats { get { return new[] { Format.Moyen }; } }   // le premier est la taille par défaut
         public virtual TimeSpan Rythme { get { return TimeSpan.Zero; } }   // zéro : pas de relevé périodique
         public virtual bool Lent { get { return false; } }
+        public virtual bool SuitLHeure { get { return false; } }  // son dessin lit l'heure : repeint chaque minute entre deux relevés
         public virtual Action Ouvrir { get { return null; } }
         public virtual bool ADroite { get { return false; } }    // côté du bureau
         public virtual void PremierPlan(string application) { }  // application passée au premier plan

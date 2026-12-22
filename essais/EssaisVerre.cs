@@ -136,6 +136,16 @@ namespace Design.Essais
                 volet.Fermer();
                 Pomper(200);
                 Verifier(!IsWindowVisible(dessous), "verre : la plaque disparaît avec son volet");
+                // Sans animations, rien ne passe après la fermeture : elle doit retirer le verre elle-même.
+                Mouvement.Forcer(false);
+                try
+                {
+                    volet.Ouvrir(X, Y, L, H); Pomper(60);
+                    bool vue = IsWindowVisible(volet.Dessous);
+                    volet.Fermer();
+                    Verifier(vue && !IsWindowVisible(volet.Dessous), "verre : sans animations, la plaque part en même temps que le volet");
+                }
+                finally { Mouvement.Forcer(null); }
             }
             finally { volet.Dispose(); damier.Dispose(); }
         }

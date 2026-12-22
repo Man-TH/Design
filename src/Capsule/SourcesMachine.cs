@@ -24,7 +24,6 @@ namespace Design.Capsule
         int ecrans = -1, ecranL, ecranH;
         int? sombre;
         IntPtr clavier;
-        readonly Queue<string> telechargements = new Queue<string>();
         readonly Dictionary<string, DateTime> telechargesVus = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         VeilleRegistre veilleMiseAJour;
         IntPtr inscriptionSecurite;
@@ -114,12 +113,6 @@ namespace Design.Capsule
             }
             MicroEnUsage();
             if (appareilsAvises) { appareilsAvises = false; Appareils(); }
-            for (;;)
-            {
-                string chemin;
-                lock (telechargements) { if (telechargements.Count == 0) break; chemin = telechargements.Dequeue(); }
-                Telecharge(chemin);
-            }
             if (miseAJourAvisee) { miseAJourAvisee = false; MiseAJour(); }
             if (securiteAvisee) { securiteAvisee = false; Securite(); }
             Radios();
@@ -184,9 +177,9 @@ namespace Design.Capsule
             try
             {
                 var w = new FileSystemWatcher(chemin) { NotifyFilter = NotifyFilters.FileName, IncludeSubdirectories = false };
-                FileSystemEventHandler cree = (o, e) => { lock (telechargements) telechargements.Enqueue(e.FullPath); Poster(); };
+                FileSystemEventHandler cree = (o, e) => { string f = e.FullPath; fichiers.Ajouter(() => Telecharge(f)); };
                 w.Created += cree;
-                w.Renamed += (o, e) => { lock (telechargements) telechargements.Enqueue(e.FullPath); Poster(); };
+                w.Renamed += (o, e) => { string f = e.FullPath; fichiers.Ajouter(() => Telecharge(f)); };
                 w.EnableRaisingEvents = true;
                 dossiers.Add(w);
             }
@@ -202,27 +195,29 @@ namespace Design.Capsule
             return n.Length == 0 || n.StartsWith("~$", StringComparison.Ordinal) || n.StartsWith(".", StringComparison.Ordinal) || n.StartsWith("Unconfirmed ", StringComparison.OrdinalIgnoreCase);
         }
 
-        void Telecharge(string chemin)
+        // Null si le fichier n'est pas un téléchargement fini. Seule la file de lecture l'appelle : « telechargesVus »
+        // n'est donc touché que par un fil à la fois.
+        Activite Telecharge(string chemin)
         {
-            if (Provisoire(chemin) || !File.Exists(chemin)) return;
+            if (Provisoire(chemin) || !File.Exists(chemin)) return null;
             // Un navigateur crée parfois le fichier final vide pendant qu'il écrit dans un « .part » : on
             // attend qu'il soit complet.
-            foreach (var suffixe in new[] { ".part", ".crdownload", ".download" }) if (File.Exists(chemin + suffixe)) return;
+            foreach (var suffixe in new[] { ".part", ".crdownload", ".download" }) if (File.Exists(chemin + suffixe)) return null;
             var info = new FileInfo(chemin);
-            if ((info.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0 || info.Length == 0 || !Lisible(chemin)) return;
+            if ((info.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0 || info.Length == 0 || !Lisible(chemin)) return null;
             DateTime vu;
             var maintenant = DateTime.Now;
-            if (telechargesVus.TryGetValue(chemin, out vu) && maintenant - vu < TimeSpan.FromSeconds(30)) return;
+            if (telechargesVus.TryGetValue(chemin, out vu) && maintenant - vu < TimeSpan.FromSeconds(30)) return null;
             telechargesVus[chemin] = maintenant;
             var image = Applications.Vignette(chemin, ICONE);
             string dossier = Path.GetDirectoryName(chemin);
-            Annoncer(new Activite
+            return new Activite
             {
                 Genre = Genre.Telechargement, Cle = "telechargement", Titre = Langue.T("Téléchargé · ", "Downloaded · ") + Taille(info.Length), Detail = Path.GetFileName(chemin),
                 Glyphe = "", Image = image, Etendue = true,
                 Ouvrir = delegate { Applications.Lancer(chemin); },
                 Afficher = delegate { Applications.MontrerDansExplorateur(chemin); },
-            });
+            };
         }
 
         // ---------- Windows Update : redémarrage demandé ----------

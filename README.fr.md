@@ -2,7 +2,7 @@
 
 # Design
 
-Une barre du haut, un dock, une île active, un lanceur et des widgets pour Windows, dans un seul exécutable de 640 Ko.
+Une barre du haut, un dock, une île active, un lanceur et des widgets pour Windows, dans un seul exécutable de 700 Ko.
 
 [![Vérifications](https://github.com/Man-TH/design/actions/workflows/verifier.yml/badge.svg)](https://github.com/Man-TH/design/actions/workflows/verifier.yml)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
@@ -23,6 +23,8 @@ l'heure. La molette sur le volume le règle, un clic du milieu coupe le son.
 
 **Dock.** Les icônes grandissent sous la souris et montrent l'aperçu vivant de leurs fenêtres, les téléchargements en cours et
 les pastilles. Un document lâché sur une application s'ouvre avec elle ; tenu au-dessus, il fait d'abord remonter sa fenêtre.
+
+**Clavier.** Win+T mène au dock, Win+B à la barre, et les flèches font le reste.
 
 **Île active.** Ce qui se passe apparaît au milieu de la barre : le morceau en cours, une notification, un téléchargement
 terminé, la capture que vous venez de faire. Quand une application écoute le micro, l'île la nomme, et un clic le coupe.
@@ -92,7 +94,6 @@ journaux sont dans le sous-dossier `donnees` et partent avec lui.
 
 ## Limites connues
 
-- Un lecteur d'écran lit et actionne chaque bouton, mais la barre et le dock ne s'atteignent pas encore au clavier.
 - La barre, le dock et les widgets ne s'affichent que sur l'écran principal.
 - La compatibilité avec Windows 10 repose sur la vérification de toutes les fonctions de Windows appelées. Personne n'a encore
   signalé d'essai réel ; si vous le faites, [dites-nous ce que ça donne](../../issues).

@@ -22,6 +22,7 @@ namespace Design
     {
         const string INSTANCE = "Local\\Design.Instance", SIGNAL_QUITTER = "Local\\Design.Quitter";
         const int RESTART_NO_PATCH = 4, RESTART_NO_REBOOT = 8;
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int RegisterApplicationRestart(string arguments, int options);
         static BarreWindows barreWindows;
 
@@ -116,7 +117,7 @@ namespace Design
             // Une demande de place écarte un instant notre zone de notification. Elle redemande les icônes
             // une fois le calme revenu (ZoneNotification.AnnoncerBientot).
             BarreReservee.Ecarter = zone.Ecarter;
-            BarreReservee.Revenir = zone.Reaffirmer;
+            BarreReservee.Revenir = zone.Revenir;
             BarreReservee.Annoncer = zone.AnnoncerBientot;
             barreWindows.Masquer();
             reserve.Inscrire();
@@ -126,6 +127,7 @@ namespace Design
             var dock = new DockFlottant();
             dock.Boutons = boutons;
             dock.Demarrer();
+            BarreReservee.Attendre();   // les widgets se placent dans la zone de travail qui reste
             var lanceur = new PanneauLanceur();
             barre.Rechercher = lanceur.Basculer;
             barre.PreparerRecherche = lanceur.Anticiper;
@@ -147,27 +149,43 @@ namespace Design
             barre.RaccourciAppele = delegate { if (!app.PleinEcran) lanceur.Basculer(); };
             raccourci.Demarrer();
             var session = new Demarrage();
+            // Ni les épingles, ni les notes, ni l'ouverture de session, qui appartient à Windows. La disposition des widgets a
+            // sa propre commande.
+            var reglables = new System.Collections.Generic.List<RetourOrigine.Choix>(dock.Reglables)
+            {
+                RetourOrigine.Choix.Case(() => capsule.Affichee, v => capsule.Affichee = v, true),
+                RetourOrigine.Choix.Case(() => capsule.NotificationsAnnoncees, v => capsule.NotificationsAnnoncees = v, true),
+                RetourOrigine.Choix.Case(() => capsule.CopieAnnoncee, v => capsule.CopieAnnoncee = v, true),
+                RetourOrigine.Choix.Case(() => widgets.Affiches, widgets.Basculer, true),
+                RetourOrigine.Choix.Case(() => raccourci.Actif, raccourci.Activer, true),
+                RetourOrigine.Choix.Case(() => BoiteArret.Rouvrir, v => BoiteArret.Rouvrir = v, true),
+            };
+            var origine = new RetourOrigine("design", reglables.ToArray());
             barre.Options = () => new MenusBarre.Options
             {
                 Notifications = new MenusBarre.Interrupteur { Lire = () => capsule.NotificationsAnnoncees, Ecrire = v => capsule.NotificationsAnnoncees = v },
                 Copie = new MenusBarre.Interrupteur { Lire = () => capsule.CopieAnnoncee, Ecrire = v => capsule.CopieAnnoncee = v },
                 Raccourci = new MenusBarre.Interrupteur { Lire = () => raccourci.Actif, Ecrire = raccourci.Activer },
                 Demarrage = new MenusBarre.Interrupteur { Lire = () => session.Actif, Ecrire = session.Activer },
-                Touches = raccourci.Choisi,
+                Touches = raccourci.Choisi, Origine = origine,
             };
 
+            barre.PasseeDevant = capsule.RemettreDevant;   // l'île est posée sur la barre
             // La barre s'efface devant un plein écran. Hors de ce cas, on ne la relève pas à chaque
             // changement de premier plan : elle passerait devant le voile de l'outil de capture.
             Action suivre = delegate
             {
+                double t0 = Chrono.Ms;
                 if (app.PleinEcran) { if (barre.Visible) barre.Masquer(); dock.Escamoter(); }
                 else { if (!barre.Visible) barre.Afficher(); barre.Redessiner(); dock.Montrer(); }
-                capsule.Suivre(app.PleinEcran);
-                widgets.Suivre(app.Nom);
-                zone.Reaffirmer();
+                double t1 = Chrono.Ms; capsule.Suivre(app.PleinEcran);
+                double t2 = Chrono.Ms; widgets.Suivre(app.Nom);
+                double t3 = Chrono.Ms; zone.Reaffirmer();
                 // L'application active passe devant les autres, et la barre, le dock et l'île devant elle,
                 // même si elle est marquée « toujours au-dessus » (AuDessus).
                 if (AuDessus.Suivre(app.Fenetre, app.PleinEcran)) { barre.RemettreDevant(); capsule.RemettreDevant(); dock.RemettreDevant(); }
+                double t4 = Chrono.Ms;
+                if (t4 - t0 >= 60) Journal.Info(string.Format("Application active : barre et dock {0:0} ms, île {1:0} ms, cartes {2:0} ms, rang {3:0} ms", t1 - t0, t2 - t1, t3 - t2, t4 - t3));
             };
             app.Change += suivre;
             // Relit l'écran à chaque avis qui peut le changer. Les surfaces ne se replacent que si l'écran ou
@@ -179,13 +197,28 @@ namespace Design
                 if (e.Equals(ecranVu) && z.Equals(zoneVue)) return;
                 ecranVu = e; zoneVue = z;
                 Journal.Info("Affichage changé : écran " + e + ", zone de travail " + z);
-                capsule.Replacer(); dock.Replacer(); widgets.Replacer();
+                double t0 = Chrono.Ms; capsule.Replacer();
+                double t1 = Chrono.Ms; dock.Replacer();
+                double t2 = Chrono.Ms; widgets.Replacer();
+                double t3 = Chrono.Ms;
+                if (t3 - t0 >= 30) Journal.Info(string.Format("Replacement : île {0:0} ms, dock {1:0} ms, cartes {2:0} ms", t1 - t0, t2 - t1, t3 - t2));
             };
             barre.AffichageChange = relireEcran;
             reserve.Avis += relireEcran;
             dock.Reserve.Avis += relireEcran;
             reserve.PleinEcran += plein => suivre();
             dock.Reserve.PleinEcran += plein => suivre();
+            // Win+T et Win+B activent la barre cachée de Windows, où l'on ne verrait rien : le dock et la barre du
+            // haut prennent sa place.
+            Surface.Relier(barre, dock);
+            app.BarreCachee = delegate
+            {
+                if (app.PleinEcran) return false;
+                var b = VisiteClavier.Demandee(GetAsyncKeyState(0x5B) | GetAsyncKeyState(0x5C), GetAsyncKeyState('T'), GetAsyncKeyState('B'));
+                if (b == VisiteClavier.Barre.Aucune) return false;
+                if (b == VisiteClavier.Barre.Dock) dock.Visiter(app.Fenetre); else barre.Visiter(app.Fenetre);
+                return true;
+            };
             app.Demarrer();
             barre.ArmerHeure();
 
@@ -200,6 +233,7 @@ namespace Design
                 barreWindows.Relancer();
                 reserve.Reinscrire();
                 dock.Reserve.Reinscrire();
+                BarreReservee.Attendre();
                 zone.Annoncer();
                 boutons.Designer();
                 Journal.Info("Explorateur relancé : barre de Windows remasquée, places réinscrites (zone de travail " + Win32.ZoneDeTravail() + "), icônes redemandées");

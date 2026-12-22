@@ -84,10 +84,12 @@ namespace Design.Natif
         const int MINUTERIE_ANNONCE = 1;
         const uint DELAI_ANNONCE = 300;
 
+        // Appelable depuis n'importe quel fil ; une minuterie, elle, ne s'arme que sur celui de la fenêtre.
         public void AnnoncerBientot()
         {
-            if (Fenetre != IntPtr.Zero) Win32.SetTimer(Fenetre, new IntPtr(MINUTERIE_ANNONCE), DELAI_ANNONCE, IntPtr.Zero);
+            if (Fenetre != IntPtr.Zero) Win32.PostMessage(Fenetre, MessageAnnonce, IntPtr.Zero, IntPtr.Zero);
         }
+        static readonly int MessageAnnonce = Win32.RegisterWindowMessage("Design.ZoneNotification.Annonce");
 
         // Sert aussi après un redémarrage de l'Explorateur, dont la nouvelle barre a pu recevoir des icônes
         // avant nous.
@@ -112,14 +114,18 @@ namespace Design.Natif
         // Notre fenêtre doit rester la première trouvée. Vérifié à chaque changement de premier plan.
         public void Reaffirmer()
         {
-            if (Fenetre == IntPtr.Zero) return;
+            if (Fenetre == IntPtr.Zero || ecartee) return;
             if (Win32.FindWindow("Shell_TrayWnd", null) != Fenetre)
                 Win32.SetWindowPos(Fenetre, Win32.HWND_TOPMOST, 0, 0, 0, 0, Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
         }
 
-        // Passe derrière la barre de l'Explorateur, le temps d'une demande de place.
+        // Passe derrière la barre de l'Explorateur, le temps d'une demande de place, puis revient. Entre les deux,
+        // un changement de premier plan ne nous remet pas en tête.
+        volatile bool ecartee;
+        public void Revenir() { ecartee = false; Reaffirmer(); }
         public void Ecarter()
         {
+            ecartee = true;
             if (Fenetre != IntPtr.Zero) Win32.SetWindowPos(Fenetre, new IntPtr(1), 0, 0, 0, 0, Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
         }
 
@@ -128,6 +134,7 @@ namespace Design.Natif
             try
             {
                 if (msg == Win32.WM_TIMER && (long)w == MINUTERIE_ANNONCE) { Annoncer(); return IntPtr.Zero; }
+                if (msg == MessageAnnonce) { Win32.SetTimer(Fenetre, new IntPtr(MINUTERIE_ANNONCE), DELAI_ANNONCE, IntPtr.Zero); return IntPtr.Zero; }
                 if (msg == Win32.WM_COPYDATA && l != IntPtr.Zero)
                 {
                     var cd = (Win32.COPYDATASTRUCT)Marshal.PtrToStructure(l, typeof(Win32.COPYDATASTRUCT));

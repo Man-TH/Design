@@ -15,16 +15,16 @@ namespace Design.Essais
         static void Menus()
         {
             // Touches d'un raccourci.
-            Egal(3, Menu.Touches("Ctrl+Maj+N").Count, "raccourci : trois touches");
-            var plus = Menu.Touches("Ctrl++");
+            Egal(3, LignesMenu.Touches("Ctrl+Maj+N").Count, "raccourci : trois touches");
+            var plus = LignesMenu.Touches("Ctrl++");
             Verifier(plus.Count == 2 && plus[0] == "Ctrl" && plus[1] == "+", "raccourci : « Ctrl++ » donne Ctrl puis +");
-            Egal(0, Menu.Touches(null).Count, "raccourci absent : aucune touche");
+            Egal(0, LignesMenu.Touches(null).Count, "raccourci absent : aucune touche");
 
             // La colonne d'icônes se réserve pour tout le groupe ou pas du tout.
             var g = new List<ElementMenu> {
                 ElementMenu.Ligne("A", null, "", Rien), ElementMenu.Ligne("B", null, Rien), ElementMenu.Separation(),
                 ElementMenu.Ligne("C", null, Rien), ElementMenu.Ligne("D", null, Rien), ElementMenu.Entete("T"), ElementMenu.Case("E", false, Rien) };
-            var col = Menu.Colonnes(g);
+            var col = LignesMenu.Colonnes(g);
             Verifier(col[0] && col[1], "colonne d'icônes : réservée à tout le groupe dont une ligne a un glyphe");
             Verifier(!col[3] && !col[4], "colonne d'icônes : absente du groupe sans glyphe");
             Verifier(col[6], "colonne d'icônes : réservée pour une case à cocher, même décochée");
@@ -35,10 +35,10 @@ namespace Design.Essais
             Verifier(ElementMenu.Case("C", true, Rien).ADroite == null, "coche : rien à droite de la ligne");
 
             // Le raccourci, les icônes et le chevron élargissent le menu.
-            float nu = Menu.LargeurListe(new List<ElementMenu> { ElementMenu.Ligne("Ouvrir", null, Rien) }, 0);
-            Verifier(Menu.LargeurListe(new List<ElementMenu> { ElementMenu.Ligne("Ouvrir", "Ctrl+O", Rien) }, 0) > nu + Theme.ItemEcart, "largeur : le raccourci élargit le menu");
-            Verifier(Menu.LargeurListe(new List<ElementMenu> { ElementMenu.Ligne("Ouvrir", null, "", Rien) }, 0) >= nu + Theme.MenuIcone, "largeur : la colonne d'icônes élargit le menu");
-            Verifier(Menu.LargeurListe(new List<ElementMenu> { ElementMenu.Sous("Ouvrir", null, g) }, 0) > nu + Theme.ItemEcart, "largeur : le chevron du sous-menu élargit le menu");
+            float nu = LignesMenu.LargeurListe(new List<ElementMenu> { ElementMenu.Ligne("Ouvrir", null, Rien) }, 0);
+            Verifier(LignesMenu.LargeurListe(new List<ElementMenu> { ElementMenu.Ligne("Ouvrir", "Ctrl+O", Rien) }, 0) > nu + Theme.ItemEcart, "largeur : le raccourci élargit le menu");
+            Verifier(LignesMenu.LargeurListe(new List<ElementMenu> { ElementMenu.Ligne("Ouvrir", null, "", Rien) }, 0) >= nu + Theme.MenuIcone, "largeur : la colonne d'icônes élargit le menu");
+            Verifier(LignesMenu.LargeurListe(new List<ElementMenu> { ElementMenu.Sous("Ouvrir", null, g) }, 0) > nu + Theme.ItemEcart, "largeur : le chevron du sous-menu élargit le menu");
 
             DessinMenu();
             FenetreMenu();
@@ -52,10 +52,10 @@ namespace Design.Essais
                 ElementMenu.Ligne("Un", "Ctrl+K", Rien), ElementMenu.Ligne("Deux", null, Rien),
                 new ElementMenu { Libelle = "Trois", Inactif = true }, ElementMenu.Case("Quatre", true, Rien) };
             const int L = 300;
-            int H = (int)Math.Ceiling(Menu.HauteurListe(l));
+            int H = (int)Math.Ceiling(LignesMenu.HauteurListe(l));
             var cadre = new RectF(0, 0, L, H);
             List<RectF> z = null;
-            var px = Pixels(L, H, t => z = Menu.Peindre(new Pinceau(t), cadre, l, 1, -1));
+            var px = Pixels(L, H, t => z = LignesMenu.Peindre(new Pinceau(t), cadre, l, 1, -1));
             Egal(4, z.Count, "dessin du menu : une zone par ligne");
             // Accent de Windows au milieu de la ligne, à 40 près par canal.
             var ac = Theme.Accent;
@@ -63,7 +63,7 @@ namespace Design.Essais
                 return p[i + 3] > 200 && Math.Abs(p[i] - ac.B * 255) < 40 && Math.Abs(p[i + 1] - ac.G * 255) < 40 && Math.Abs(p[i + 2] - ac.R * 255) < 40; };
             Verifier(accentue(px, z[1]), "dessin du menu : la ligne choisie prend l'accent");
             Verifier(!accentue(px, z[0]) && !accentue(px, z[3]), "dessin du menu : les autres lignes restent sans accent");
-            var sousOuvert = Pixels(L, H, t => Menu.Peindre(new Pinceau(t), cadre, l, -1, 0));
+            var sousOuvert = Pixels(L, H, t => LignesMenu.Peindre(new Pinceau(t), cadre, l, -1, 0));
             Verifier(accentue(sousOuvert, z[0]) && !accentue(sousOuvert, z[1]), "dessin du menu : la ligne dont le sous-menu est ouvert reste marquée");
             // Une ligne inactive est nettement plus pâle qu'une ligne active.
             int actif = MaxOpacite(px, L, z[0], 0, L / 2), inactif = MaxOpacite(px, L, z[2], 0, L / 2);
@@ -72,7 +72,7 @@ namespace Design.Essais
             float xi = z[3].G + Theme.ItemMargeH;
             int coche = MaxOpacite(px, L, z[3], (int)xi, (int)(xi + Theme.MenuIcone));
             l[3] = ElementMenu.Case("Quatre", false, Rien);
-            var sansCoche = Pixels(L, H, t => Menu.Peindre(new Pinceau(t), cadre, l, 1, -1));
+            var sansCoche = Pixels(L, H, t => LignesMenu.Peindre(new Pinceau(t), cadre, l, 1, -1));
             Verifier(coche > 150 && MaxOpacite(sansCoche, L, z[3], (int)xi, (int)(xi + Theme.MenuIcone)) == 0, "dessin du menu : coche à gauche, seulement si cochée");
             // Un raccourci dessine des touches près du bord droit ; sans raccourci, rien.
             int xd = (int)(z[0].D - Theme.ItemMargeH - 2);

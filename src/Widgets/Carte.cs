@@ -60,19 +60,43 @@ namespace Design.Widgets
         // Zone occupée à l'écran.
         public Win32.RECT Occupee { get { return new Win32.RECT(X, Y, X + Largeur, Y + Hauteur); } }
 
-        // Change le widget, la taille et la place ; widget nul : carte cachée. Pendant un glisser, seul le
-        // contenu est repeint.
-        public void Disposer(Widget w, Format f, int x, int y)
+        // Change le widget, la taille et la place ; widget nul : carte cachée. Le contenu n'est repeint que si le
+        // widget ou sa taille change : peindre une carte prend une vingtaine de millisecondes, et une seule
+        // question de place les repeindrait toutes. Avec « lot », une carte qui ne fait que changer de place s'y inscrit :
+        // DeplacerLot les bouge toutes à la fois.
+        public void Disposer(Widget w, Format f, int x, int y, List<KeyValuePair<Carte, Win32.POINT>> lot = null)
         {
-            if (glisse && w == Widget) { Redessiner(); return; }
+            if (glisse && w == Widget) return;
             if (glisse) Annuler();
+            bool meme = w == Widget && f == format;
             Widget = w;
             if (w == null) { if (Visible) { Masquer(); ombre.Masquer(); } return; }
             int l = (int)Grille.Largeur(f), h = (int)Grille.Hauteur(f);
             format = f; cadre = new RectF(0, 0, l, h);
             if (!Visible || l != Largeur || h != Hauteur) { Placer(x, y, l, h); ombre.Poser(x, y, l, h); }
-            else { Deplacer(x, y); ombre.Suivre(x, y); Redessiner(); }
+            else
+            {
+                if (x != X || y != Y)
+                {
+                    if (lot == null) Suivre(x, y); else lot.Add(new KeyValuePair<Carte, Win32.POINT>(this, new Win32.POINT { X = x, Y = y }));
+                }
+                if (!meme) Redessiner();
+            }
             if (!Visible) { Afficher(false); ombre.Afficher(false); }
+        }
+
+        // Déplacer une fenêtre en couche coûte plusieurs millisecondes à Windows, et une carte en a deux. Une seule
+        // transaction pour toutes ne coûte guère plus qu'un déplacement.
+        public static void DeplacerLot(List<KeyValuePair<Carte, Win32.POINT>> lot)
+        {
+            if (lot.Count == 0) return;
+            var s = new List<Surface>(); var x = new List<int>(); var y = new List<int>();
+            foreach (var p in lot)
+            {
+                s.Add(p.Key); x.Add(p.Value.X); y.Add(p.Value.Y);
+                s.Add(p.Key.ombre); x.Add(p.Value.X - OmbreCarte.Marge); y.Add(p.Value.Y - OmbreCarte.Marge);
+            }
+            DeplacerEnsemble(s.ToArray(), x.ToArray(), y.ToArray());
         }
 
         // Place la carte sous « dessus », et son ombre sous elle.
@@ -124,13 +148,13 @@ namespace Design.Widgets
                     if (Signal != null) { traite = true; Signal(); }
                     break;
                 case Win32.WM_LBUTTONDOWN:
-                    if (Widget != null) { Win32.POINT c; Win32.GetCursorPos(out c); appui = true; ax = c.X; ay = c.Y; ox = X; oy = Y; }
+                    if (Widget != null) { var c = Win32.PlaceDuMessage(); appui = true; ax = c.X; ay = c.Y; ox = X; oy = Y; }
                     break;
                 case Win32.WM_MOUSEMOVE:
                     if (!appui) break;
                     if (((long)wp & MK_LBUTTON) == 0) { if (glisse) Lacher(); else appui = false; traite = glisse; break; }
                     {
-                        Win32.POINT c; Win32.GetCursorPos(out c);
+                        var c = Win32.PlaceDuMessage();
                         int dx = c.X - ax, dy = c.Y - ay;
                         if (!glisse)
                         {

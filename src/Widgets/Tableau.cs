@@ -17,7 +17,7 @@ namespace Design.Widgets
     // défaut), « widgets.places » (voir Placement).
     public sealed class Tableau : IDisposable
     {
-        const int MINUTERIE_BASE = 100, MINUTERIE_GALERIE = 99, AIMANT = 12;
+        const int MINUTERIE_BASE = 100, MINUTERIE_GALERIE = 99, MINUTERIE_SUITE = 98, AIMANT = 12;
         // Rythme des aperçus de mesures quand la galerie est ouverte. Les autres aperçus ne sont pas relus.
         static readonly TimeSpan ApercuMesure = TimeSpan.FromSeconds(5);
         static int Marge { get { return Theme.WidgetEcart; } }
@@ -35,17 +35,22 @@ namespace Design.Widgets
         readonly GalerieWidgets galerie = new GalerieWidgets();
         readonly HashSet<Widget> apercus = new HashSet<Widget>();   // démarrés pour la galerie seulement
         readonly Dictionary<Widget, DateTime> prochaine = new Dictionary<Widget, DateTime>();
-        readonly HashSet<Widget> aRelire = new HashSet<Widget>(), enLecture = new HashSet<Widget>();
+        readonly HashSet<Widget> aRelire = new HashSet<Widget>(), relus = new HashSet<Widget>(), enLecture = new HashSet<Widget>(), redemandes = new HashSet<Widget>();
         readonly List<Widget> tous = new List<Widget>(), montres = new List<Widget>();
         bool affiches, vus;
+        int minuteVue = -1;   // dernière minute peinte par les widgets qui suivent l'heure
         List<Win32.RECT> icones = new List<Win32.RECT>();   // icônes du bureau à la dernière disposition
+        // Quand l'écran change, l'Explorateur est occupé : lui demander ses icônes figerait Design près d'une seconde. La
+        // disposition se sert donc des dernières lues ; si elles ont bougé, elle est refaite à la réponse.
+        readonly LectureAPart<List<Win32.RECT>> lectureIcones;
 
         public Tableau(Ile ile)
         {
             affiches = Reglages.Entier("widgets.affiches", 1) == 1;
             tous.AddRange(Catalogue.Tous(ile));
-            pilote.Minuterie = delegate(int id) { if (id == MINUTERIE_GALERIE) RelireApercus(); else Echeance(id - MINUTERIE_BASE); };
+            pilote.Minuterie = delegate(int id) { if (id == MINUTERIE_GALERIE) RelireApercus(); else if (id == MINUTERIE_SUITE) Avancer(); else Echeance(id - MINUTERIE_BASE); };
             pilote.Signal = Signaux;
+            lectureIcones = new LectureAPart<List<Win32.RECT>>(pilote.Hwnd, Carte.WM_SIGNAL, IconesBureau.Lire, 0);
             foreach (var w in tous)
             {
                 var widget = w;
@@ -98,6 +103,7 @@ namespace Design.Widgets
             foreach (var k in Liste(Reglages.Texte("widgets.liste", null), tous.ConvertAll(w => w.Cle))) montres.Add(De(k));
             var maintenant = DateTime.Now;
             foreach (var w in montres) Lancer(w, maintenant);
+            icones = IconesBureau.Lire();
             Redisposer();
             vus = false;
             Juger();
@@ -135,13 +141,7 @@ namespace Design.Widgets
         public void Repeindre() { foreach (var c in cartes.Values) if (c.Visible) c.Redessiner(); }
 
         // Écran ou zone de travail changés : les cartes se replacent.
-        public void Replacer() { if (affiches) { Redisposer(); Juger(); } }
-
-        void Changer(List<string> liste)
-        {
-            Reglages.Ecrire("widgets.liste", string.Join(",", liste));
-            Arreter(); Demarrer();
-        }
+        public void Replacer() { if (affiches) { Redisposer(true); lectureIcones.Demander(); } }
 
         // Menu d'une carte.
         void OuvrirMenu(Widget w)
@@ -158,19 +158,23 @@ namespace Design.Widgets
                     foreach (var f in w.Formats)
                     {
                         var choisie = f;
-                        tailles.Add(ElementMenu.Case(f == Format.Petit ? Langue.T("Petit", "Small") : f == Format.Moyen ? Langue.T("Moyen", "Medium") : Langue.T("Grand", "Large"), f == actuelle, delegate
+                        tailles.Add(ElementMenu.Case(GalerieWidgets.NomTaille(f), f == actuelle, delegate
                         {
                             Reglages.Ecrire("widgets.formats", Grille.Ecrire(Formats(), cle, choisie));
                             Reposer(w);
                         }));
                     }
-                    l.Add(ElementMenu.Sous(Langue.T("Taille", "Size"), "", tailles));
+                    var taille = ElementMenu.Sous(Langue.T("Taille", "Size"), "", tailles);
+                    taille.Detail = GalerieWidgets.NomTaille(actuelle);
+                    l.Add(taille);
                 }
-                l.Add(ElementMenu.Ligne(Langue.T("Supprimer le widget", "Remove widget"), null, "\uE74D", delegate { Cacher(w); }));
+                var supprimer = ElementMenu.Ligne(Langue.T("Supprimer le widget", "Remove widget"), null, "\uE74D", delegate { Cacher(w); });
+                supprimer.Danger = true;
+                l.Add(supprimer);
                 l.Add(ElementMenu.Separation());
             }
             l.Add(ElementMenu.Ligne(Langue.T("Ajouter des widgets…", "Add widgets…"), null, "\uE710", Galerie));
-            l.Add(ElementMenu.Ligne(Langue.T("Disposition d’origine", "Reset layout"), null, "", Origines));
+            l.Add(Disposition().Ligne(Langue.T("Disposition d’origine", "Reset layout"), Langue.T("Reprendre ma disposition", "Restore my layout")));
             l.Add(ElementMenu.Ligne(Langue.T("Retirer les widgets du bureau", "Remove widgets from desktop"), null, "", delegate { Basculer(false); }));
             menu.Ouvrir(l, c.X, c.Y, 260, null);
         }
@@ -255,12 +259,15 @@ namespace Design.Widgets
             galerie.Redessiner();
         }
 
-        // Remet la liste, les tailles et les places par défaut.
-        void Origines()
+        // Liste, tailles et places.
+        RetourOrigine Disposition()
         {
-            Reglages.Ecrire("widgets.formats", OrigineFormats);
-            Reglages.Ecrire("widgets.places", "");
-            Changer(new List<string>(Origine));
+            string liste = string.Join(",", Origine);
+            return new RetourOrigine("widgets",
+                new RetourOrigine.Choix { Lire = Formats, Poser = v => Reglages.Ecrire("widgets.formats", v), Origine = OrigineFormats },
+                new RetourOrigine.Choix { Lire = Places, Poser = v => Reglages.Ecrire("widgets.places", v), Origine = "" },
+                new RetourOrigine.Choix { Lire = () => Reglages.Texte("widgets.liste", liste), Poser = v => Reglages.Ecrire("widgets.liste", v), Origine = liste })
+                { Pose = delegate { if (affiches) { Arreter(); Demarrer(); } } };
         }
 
         // ---------- places posées à la main ----------
@@ -325,11 +332,11 @@ namespace Design.Widgets
         // Calcule la place de chaque carte. On part de la disposition par défaut (colonnes de chaque côté,
         // décalées des icônes du bureau) et on applique les places choisies à la main. Puis chaque carte,
         // dans l'ordre, prend la place libre la plus proche ; la dernière déplacée passe en dernier.
-        void Redisposer()
+        // « etale » : les cartes qui ne font que se déplacer y vont une par une (Avancer).
+        void Redisposer(bool etale = false)
         {
             var zone = Win32.ZoneDeTravail();
             var ecran = Win32.EcranPrincipal();
-            icones = IconesBureau.Lire();
             var formats = new Dictionary<Widget, Format>();
             var origine = PlacesOrigine(zone, ecran, formats);
             var places = Placement.Lire(Places());
@@ -347,13 +354,16 @@ namespace Design.Widgets
             }
             var libres = new bool[ordre.Count];
             var r = Placement.Resoudre(voulues, icones, zone, Marge, Theme.WidgetEcart, libres);
+            var lot = new List<KeyValuePair<Carte, Win32.POINT>>();
+            aDeplacer.Clear();
             for (int i = 0; i < ordre.Count; i++)
             {
                 if (!libres[i]) Journal.Info("Widgets : aucune place libre pour « " + ordre[i].Nom + " », posé sur les autres");
-                var c = CarteDe(ordre[i]);
-                c.Disposer(ordre[i], formats[ordre[i]], r[i].Left, r[i].Top);
-                Ranger(c);
+                CarteDe(ordre[i]).Disposer(ordre[i], formats[ordre[i]], r[i].Left, r[i].Top, lot);
             }
+            if (etale) { aDeplacer.AddRange(lot); replace = true; Win32.SetTimer(pilote.Hwnd, new IntPtr(MINUTERIE_SUITE), 15, IntPtr.Zero); }
+            else Carte.DeplacerLot(lot);
+            RangerBloc(etale);
             foreach (var p in cartes) if (!montres.Contains(p.Key) && p.Value.Widget != null) p.Value.Disposer(null, Format.Moyen, 0, 0);
         }
 
@@ -430,15 +440,18 @@ namespace Design.Widgets
 
         // On ne replace le bloc que si une autre fenêtre s'y est glissée ; le refaire à chaque fois coûtait
         // trois déplacements par carte.
-        void RangerBloc()
+        // « etale » : une carte par tour (Avancer), car ranger les onze d'un coup prend plus de cent millisecondes.
+        void RangerBloc(bool etale = true)
         {
             var bloc = new HashSet<IntPtr>();
-            var aRanger = new List<Carte>();
+            aRanger.Clear();
             foreach (var c in cartes.Values) if (c.Visible && !c.Glisse) { c.Fenetres(bloc); aRanger.Add(c); }
             if (aRanger.Count == 0) return;
-            if (BlocIntact(IconesBureau.Hote(), bloc, h => Win32.GetWindow(h, GW_HWNDPREV), Win32.Montree)) return;
-            foreach (var c in aRanger) Ranger(c);
+            if (BlocIntact(IconesBureau.Hote(), bloc, h => Win32.GetWindow(h, GW_HWNDPREV), Win32.Montree)) { aRanger.Clear(); return; }
+            if (etale) Win32.SetTimer(pilote.Hwnd, new IntPtr(MINUTERIE_SUITE), 10, IntPtr.Zero);
+            else { foreach (var c in aRanger) Ranger(c); }
             Journal.Info("Cartes : bloc reposé au-dessus du bureau (" + aRanger.Count + " carte(s))");
+            if (!etale) aRanger.Clear();
         }
 
         // Vrai si, en remontant depuis le bureau, on ne croise que les fenêtres du bloc ou des fenêtres
@@ -463,7 +476,7 @@ namespace Design.Widgets
             if (v == vus) return;
             vus = v;
             // Bureau montré : les icônes ont pu bouger, on les relit.
-            if (v && !MemesIcones(icones, IconesBureau.Lire())) Redisposer();
+            if (v) lectureIcones.Demander();
             if (v) Echoir(DateTime.Now);
             else foreach (var w in montres) Win32.KillTimer(pilote.Hwnd, new IntPtr(MINUTERIE_BASE + tous.IndexOf(w)));
         }
@@ -488,24 +501,89 @@ namespace Design.Widgets
 
         // ---------- relectures ----------
 
-        // Relit les widgets échus et arme leur prochaine échéance.
+        // Une minuterie peut sonner un peu avant l'heure : l'échéance compte alors comme passée.
+        static readonly TimeSpan Avance = TimeSpan.FromMilliseconds(50);
+
+        // Relit les widgets échus et arme leur prochaine échéance. Ceux qui suivent l'heure sont repeints à
+        // chaque minute, même sans relevé.
         void Echoir(DateTime maintenant)
         {
-            bool change = false;
+            var aPeindre = new List<Widget>();
+            int minute = maintenant.Hour * 60 + maintenant.Minute;
             foreach (var w in montres)
             {
-                if (w.Rythme <= TimeSpan.Zero) continue;
                 DateTime t;
-                if (!prochaine.TryGetValue(w, out t) || t <= maintenant)
+                if (w.Rythme > TimeSpan.Zero && (!prochaine.TryGetValue(w, out t) || t <= maintenant + Avance))
                 {
                     if (w.Lent) LireAPart(w);
-                    else { try { w.Relire(maintenant); change = true; } catch (Exception e) { Journal.Erreur("Widget " + w.Cle + " : " + e.Message); } }
-                    t = maintenant + w.Rythme;
-                    prochaine[w] = t;
+                    else { try { w.Relire(maintenant); aPeindre.Add(w); } catch (Exception e) { Journal.Erreur("Widget " + w.Cle + " : " + e.Message); } }
+                    prochaine[w] = maintenant + w.Rythme;
                 }
-                Win32.SetTimer(pilote.Hwnd, new IntPtr(MINUTERIE_BASE + tous.IndexOf(w)), (uint)Math.Max(100, (t - maintenant).TotalMilliseconds), IntPtr.Zero);
+                if (w.SuitLHeure && minute != minuteVue && !aPeindre.Contains(w)) aPeindre.Add(w);
+                Armer(w, maintenant);
             }
-            if (change) Redisposer();
+            minuteVue = minute;
+            if (aPeindre.Count > 0) Rafraichir(aPeindre);
+        }
+
+        // Prochain réveil d'un widget : son relevé ou, s'il suit l'heure, la minute suivante si elle vient avant.
+        void Armer(Widget w, DateTime maintenant)
+        {
+            DateTime reveil;
+            if (w.Rythme <= TimeSpan.Zero || !prochaine.TryGetValue(w, out reveil)) reveil = DateTime.MaxValue;
+            var minute = maintenant.AddSeconds(60 - maintenant.Second);
+            if (w.SuitLHeure && minute < reveil) reveil = minute;
+            if (reveil < DateTime.MaxValue)
+                Win32.SetTimer(pilote.Hwnd, new IntPtr(MINUTERIE_BASE + tous.IndexOf(w)), (uint)Math.Max(100, (reveil - maintenant).TotalMilliseconds), IntPtr.Zero);
+        }
+
+        // Repeint les cartes de ces widgets, et elles seules. Les icônes du bureau ont pu bouger, ou une fenêtre se
+        // glisser dans le bloc : on le vérifie au passage.
+        void Rafraichir(ICollection<Widget> widgets)
+        {
+            RangerBloc();
+            lectureIcones.Demander();
+            foreach (var w in widgets) if (!aRepeindre.Contains(w)) aRepeindre.Add(w);
+            Avancer();
+        }
+
+        // Peindre, déplacer ou ranger une carte prend jusqu'à vingt millisecondes. À la suite, ou pendant une animation, l'image du
+        // dock ou de l'île attendrait : une seule carte par tour, et une animation passe devant, sans les retarder plus
+        // d'une demi-seconde. La minuterie de Windows ne sonne qu'une fois la souris et les images servies.
+        readonly List<KeyValuePair<Carte, Win32.POINT>> aDeplacer = new List<KeyValuePair<Carte, Win32.POINT>>();
+        readonly List<Carte> aRanger = new List<Carte>();
+        readonly List<Widget> aRepeindre = new List<Widget>();
+        bool replace;   // cartes déplacées : revoir à la fin lesquelles sont visibles
+        const int REPORT_MAX_MS = 500;
+        double reportDepuis = -1;
+        void Avancer()
+        {
+            if (Reporter(Cadence.EnMouvement, Chrono.Ms, ref reportDepuis)) { Win32.SetTimer(pilote.Hwnd, new IntPtr(MINUTERIE_SUITE), 15, IntPtr.Zero); return; }
+            if (aDeplacer.Count > 0)
+            {
+                if (!aDeplacer[0].Key.Glisse) Carte.DeplacerLot(aDeplacer.GetRange(0, 1));
+                aDeplacer.RemoveAt(0);
+            }
+            else if (aRanger.Count > 0) { Ranger(aRanger[0]); aRanger.RemoveAt(0); }
+            else while (aRepeindre.Count > 0)
+            {
+                var w = aRepeindre[0]; Carte c;
+                aRepeindre.RemoveAt(0);
+                if (!montres.Contains(w) || !cartes.TryGetValue(w, out c) || !c.Visible) continue;
+                c.Redessiner();
+                break;
+            }
+            if (aDeplacer.Count + aRanger.Count + aRepeindre.Count > 0) { Win32.SetTimer(pilote.Hwnd, new IntPtr(MINUTERIE_SUITE), 10, IntPtr.Zero); return; }
+            Win32.KillTimer(pilote.Hwnd, new IntPtr(MINUTERIE_SUITE)); reportDepuis = -1;
+            if (replace) { replace = false; Juger(); }
+        }
+
+        // Vrai tant qu'une animation joue, une demi-seconde au plus depuis la première demande retardée.
+        public static bool Reporter(bool enMouvement, double maintenant, ref double depuis)
+        {
+            if (!enMouvement) { depuis = -1; return false; }
+            if (depuis < 0) depuis = maintenant;
+            return maintenant - depuis < REPORT_MAX_MS;
         }
 
         void Echeance(int index)
@@ -513,43 +591,58 @@ namespace Design.Widgets
             if (index < 0 || index >= tous.Count) return;
             var w = tous[index];
             Win32.KillTimer(pilote.Hwnd, new IntPtr(MINUTERIE_BASE + index));
-            prochaine[w] = DateTime.MinValue;
             Juger();
             if (vus) Echoir(DateTime.Now);
         }
 
         void LireAPart(Widget w)
         {
-            lock (enLecture) { if (!enLecture.Add(w)) return; }
+            // Demandée pendant une lecture (un autre onglet, par exemple), une relecture suit la première.
+            lock (enLecture) { if (!enLecture.Add(w)) { redemandes.Add(w); return; } }
             ThreadPool.QueueUserWorkItem(delegate
             {
-                try { w.Relire(DateTime.Now); }
-                catch (Exception e) { Journal.Erreur("Widget " + w.Cle + " : " + e.Message); }
-                finally { lock (enLecture) enLecture.Remove(w); }
-                lock (aRelire) aRelire.Add(null);   // lecture finie : un simple redessin
-                Win32.PostMessage(pilote.Hwnd, Carte.WM_SIGNAL, IntPtr.Zero, IntPtr.Zero);
+                bool encore;
+                do
+                {
+                    try { w.Relire(DateTime.Now); }
+                    catch (Exception e) { Journal.Erreur("Widget " + w.Cle + " : " + e.Message); }
+                    lock (enLecture) { encore = redemandes.Remove(w); if (!encore) enLecture.Remove(w); }
+                    lock (aRelire) relus.Add(w);   // lecture finie : sa carte est à repeindre
+                    Win32.PostMessage(pilote.Hwnd, Carte.WM_SIGNAL, IntPtr.Zero, IntPtr.Zero);
+                }
+                while (encore);
             });
         }
 
         // Avis des widgets, ramenés sur le fil de l'interface.
         void Signaux()
         {
-            List<Widget> l;
-            lock (aRelire) { l = new List<Widget>(aRelire); aRelire.Clear(); }
+            List<Win32.RECT> lues;
+            if (lectureIcones.Prendre(out lues) && affiches && !MemesIcones(icones, lues)) { icones = lues; Redisposer(true); }
+            List<Widget> l; HashSet<Widget> aPeindre;
+            lock (aRelire) { l = new List<Widget>(aRelire); aPeindre = new HashSet<Widget>(relus); aRelire.Clear(); relus.Clear(); }
             var maintenant = DateTime.Now;
             foreach (var w in l)
-                if (w != null && (montres.Contains(w) || apercus.Contains(w)))
+                if (montres.Contains(w) || apercus.Contains(w))
                 {
-                    if (w.Lent) LireAPart(w);
-                    else try { w.Relire(maintenant); } catch (Exception e) { Journal.Erreur("Widget " + w.Cle + " : " + e.Message); }
+                    // Bureau couvert : on relira quand il paraîtra, au lieu de lire le disque pour rien.
+                    if (w.Lent && !vus && w.Rythme > TimeSpan.Zero && !galerie.Ouvert) { prochaine.Remove(w); continue; }
+                    aPeindre.Add(w);
+                    if (w.Lent) { LireAPart(w); continue; }
+                    try { w.Relire(maintenant); } catch (Exception e) { Journal.Erreur("Widget " + w.Cle + " : " + e.Message); }
+                    // Son rythme a pu changer avec son contenu.
+                    prochaine[w] = maintenant + w.Rythme;
+                    if (vus && montres.Contains(w)) Armer(w, maintenant);
                 }
-            if (l.Count > 0 && montres.Count > 0) Redisposer();
-            if (l.Count > 0 && galerie.Ouvert) galerie.Redessiner();
+            if (aPeindre.Count == 0) return;
+            if (montres.Count > 0) Rafraichir(aPeindre);
+            if (galerie.Ouvert) galerie.Redessiner();
         }
 
         public void Dispose()
         {
             Arreter();
+            lectureIcones.Dispose();
             menu.Dispose();
             galerie.Dispose();
             foreach (var c in cartes.Values) c.Dispose();

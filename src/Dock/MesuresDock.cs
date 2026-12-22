@@ -24,6 +24,17 @@ namespace Design.Dock
             return m;
         }
 
+        const int CASE_PLANCHER = 16;
+
+        // Mesures à la taille choisie, ou à la plus grande qui tient dans « place » quand les icônes sont trop
+        // nombreuses pour l'écran.
+        public static MesuresDock QuiTient(int taille, int cases, int separateurs, int place)
+        {
+            var m = Pour(taille, cases, separateurs);
+            while (m.Largeur > place && m.Case > CASE_PLANCHER) m = Pour(m.Case - 1, cases, separateurs);
+            return m;
+        }
+
         // Taille de case dont la largeur de dock approche le mieux celle demandée à la souris.
         public static int TailleDepuisLargeur(int largeurVoulue, int cases, int separateurs)
         {

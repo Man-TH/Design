@@ -54,10 +54,24 @@ namespace Design.Interface
         Action fermeture;
         protected RectF Cadre { get; private set; }
         public bool Ouvert { get; private set; }
+        readonly Presence presence;
 
         protected Volet(string titre) : this(titre, true) { }
-        protected Volet(string titre, bool activable) : base(titre, activable, true) { }
-        protected Volet(string titre, bool activable, bool traversable) : base(titre, activable, true, traversable) { }
+        protected Volet(string titre, bool activable) : this(titre, activable, false) { }
+        protected Volet(string titre, bool activable, bool traversable) : base(titre, activable, true, traversable) { presence = new Presence(this, ombre); }
+
+        // Point de l'écran d'où le volet grandit : ce qui l'a ouvert. Sans lui, son centre.
+        protected Win32.POINT? Ancre;
+        // Taille de départ. 1 : il paraît en fondu seulement ; négatif : d'un coup.
+        protected virtual float EchelleDepart { get { return .92f; } }
+
+        void PreparerEntree(int x, int y, int l, int h)
+        {
+            if (EchelleDepart < 0) return;
+            float px = l / 2f, py = h / 2f;
+            if (Ancre.HasValue) { px = Math.Max(0, Math.Min(l, Ancre.Value.X - x)); py = Math.Max(0, Math.Min(h, Ancre.Value.Y - y)); }
+            presence.Entrer(l * h, EchelleDepart, px, py);
+        }
 
         protected virtual float Rayon { get { return Theme.MenuRayon; } }
         protected virtual Couleur Fond { get { return Theme.MenuFond; } }
@@ -80,8 +94,10 @@ namespace Design.Interface
             var ecran = Win32.EcranPrincipal();
             if (x + l > ecran.Right - 4) x = ecran.Right - 4 - l;
             if (x < ecran.Left + 4) x = ecran.Left + 4;
+            if (presence.Sort || EchelleDepart < 0) presence.Finir();
             Cadre = new RectF(0, 0, l, h);
             Ouvert = true;
+            if (!Visible) PreparerEntree(x, y, l, h);
             ombre.Poser(x, y, l, h, Rayon, OmbreDecalage, OmbreFlou, CouleurOmbre);
             Placer(x, y, l, h);
             // Le volet et sa plaque d'abord, puis l'ombre dessous, pour qu'elle ne passe jamais devant.
@@ -90,7 +106,24 @@ namespace Design.Interface
             else if (ReleverEnRouvrant) RemettreDevant();
             if (!ombre.Visible) ombre.AfficherSous(Dessous);
             else if (!montre || ReleverEnRouvrant) ombre.PoserSous(Dessous);
+            presence.Animer();
         }
+
+        // Montre d'avance les trois fenêtres du volet, sans rien peindre.
+        protected void Preparer(int x, int y, int l, int h)
+        {
+            GarderMontree = ombre.GarderMontree = true;
+            if (Ouvert || Endormie || presence.Sort) return;
+            Cadre = new RectF(0, 0, l, h);
+            Presenter(0, 1, 0, 0); ombre.Presenter(0, 1, 0, 0);
+            ombre.Poser(x, y, l, h, Rayon, OmbreDecalage, OmbreFlou, CouleurOmbre);
+            Placer(x, y, l, h);
+            Afficher(); ombre.AfficherSous(Dessous);
+            Masquer(); ombre.Masquer();
+            Presenter(1, 1, 0, 0); ombre.Presenter(1, 1, 0, 0);
+        }
+
+        internal override void QuitterEcran() { if (presence.Sort) presence.Finir(); base.QuitterEcran(); ombre.QuitterEcran(); }
 
         // Diagnostic : peint le volet hors de l'écran, sans le montrer.
         protected void PreparerHorsEcran(int l, int h)
@@ -109,6 +142,11 @@ namespace Design.Interface
             PoserSous(dessus);
             ombre.PoserSous(Dessous);
         }
+
+        internal void PoserOmbre() { ombre.PoserSous(Dessous); }
+
+        // L'ombre suit : elle bouge avec le volet.
+        internal override void Immobiliser(int margeX, int margeY) { base.Immobiliser(margeX, margeY); ombre.Immobiliser(margeX, margeY); }
 
         // Même taille, même contenu : volet et ombre se déplacent ensemble, sans redessin.
         protected void DeplacerVolet(int x, int y)
@@ -132,11 +170,16 @@ namespace Design.Interface
             if (!Ouvert) return;
             Ouvert = false;
             AvantFermeture();
-            Masquer(); ombre.Masquer();
-            if (RendreEnFermant) { RendreImage(); ombre.RendreImage(); }
+            bool sort = EchelleDepart >= 0 && Visible && Mouvement.Permis && presence.Sortir();
+            Masquer(sort);
+            if (sort) presence.AnimerSortie(); else { presence.Finir(); ombre.Masquer(); }
+            Calque.Liberer(ref fondPeint);
+            if (RendreEnFermant) { RendreImage(); if (!sort) ombre.RendreImage(); }
             var f = fermeture; fermeture = null;
             if (f != null) f();
         }
+
+        internal void FinSortie() { if (RendreEnFermant) ombre.RendreImage(); }
 
         // Ferme aussi ce qui dépend du volet, comme un sous-menu.
         protected virtual void AvantFermeture() { }
@@ -159,8 +202,27 @@ namespace Design.Interface
                 tranches.Composer(p, Tranches.Bord(c.G, r, c.B - c.H), signature,
                                   delegate(Pinceau q, int l) { PeindreVerre(q, new RectF(c.G, c.H, l - c.G, c.B), r, fond, bord, dehors); });
             }
-            else PeindreVerre(p, Cadre, Rayon, Fond, Bord, BordExterieur);
+            else PeindreFond(p);
             DessinerContenu(p);
+        }
+
+        // Le verre ne dépend que de la forme et des couleurs : peint une fois par ouverture, puis recopié.
+        Calque fondPeint;
+        string fondSigne;
+        void PeindreFond(Pinceau p)
+        {
+            var dehors = BordExterieur;
+            string signe = Rayon + "|" + Signe(Fond) + "|" + Signe(Bord) + "|" + (dehors.HasValue ? Signe(dehors.Value) : "-") + "|" + Cadre.G + "," + Cadre.H + "," + Cadre.D + "," + Cadre.B;
+            int l = p.Toile.Largeur, h = p.Toile.Hauteur;
+            if (fondPeint == null || fondSigne != signe || fondPeint.Toile.Largeur != l || fondPeint.Toile.Hauteur != h)
+            {
+                Calque.Ajuster(ref fondPeint, l, h);
+                if (fondPeint == null) { PeindreVerre(p, Cadre, Rayon, Fond, Bord, dehors); return; }
+                fondPeint.Toile.Effacer();
+                PeindreVerre(new Pinceau(fondPeint.Toile), Cadre, Rayon, Fond, Bord, dehors);
+                fondSigne = signe;
+            }
+            p.Toile.Copier(fondPeint.Toile);
         }
 
         static string Signe(Couleur c) { return c.R + "," + c.G + "," + c.B + "," + c.A; }
@@ -181,6 +243,6 @@ namespace Design.Interface
 
         protected abstract void DessinerContenu(Pinceau p);
 
-        public override void Dispose() { ombre.Dispose(); tranches.Dispose(); base.Dispose(); }
+        public override void Dispose() { presence.Dispose(); Calque.Liberer(ref fondPeint); ombre.Dispose(); tranches.Dispose(); base.Dispose(); }
     }
 }

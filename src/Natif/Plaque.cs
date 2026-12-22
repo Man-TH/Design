@@ -109,6 +109,7 @@ namespace Design.Natif
                     var v = compositeur.CreateSpriteVisual();
                     v.Brush = compositeur.CreateHostBackdropBrush();
                     v.Clip = compositeur.CreateGeometricClip(compositeur.CreateRoundedRectangleGeometry());
+                    v.Opacity = endormie ? 0 : opacite;
                     racine.Children.InsertAtTop(v);
                     verres.Add(v);
                 }
@@ -124,16 +125,39 @@ namespace Design.Natif
 
         public void Deplacer(int x, int y) { Cadrer(x, y, l, h); }
 
-        // Redimensionner la fenêtre prend environ 2 ms, trop pour le faire à chaque image quand le dock
-        // s'agrandit. Elle garde donc une marge, et seules les formes bougent dans la composition. Elle ne
+        // Le verre paraît et s'efface avec sa surface. L'opacité se donne à chaque forme : sur leur conteneur,
+        // Windows composerait à part et le flou ne verrait plus l'arrière-plan.
+        public void Presenter(float opacite, float echelle, float pivotX, float pivotY)
+        {
+            racine.CenterPoint = new Vector3(pivotX, pivotY, 0);
+            racine.Scale = new Vector3(echelle, echelle, 1);
+            this.opacite = opacite;
+            if (!endormie) foreach (var v in verres) v.Opacity = opacite;
+        }
+        float opacite = 1;
+
+        // Montrée à Windows, sans rien peindre : la réveiller ne coûte presque rien, la montrer de 3 à 9 ms.
+        bool endormie;
+        public bool Montree { get { return Visible || endormie; } }
+        public void Endormir()
+        {
+            if (!Visible) return;
+            Visible = false; endormie = true;
+            foreach (var v in verres) v.Opacity = 0;
+        }
+
+        // Redimensionner la fenêtre prend de 2 à 10 ms, trop pour le faire à chaque image quand le dock
+        // s'agrandit ou que son étiquette glisse. Elle garde donc une marge, et seules les formes bougent dans la composition. Elle ne
         // change que si la surface sort de la marge ou devient bien plus petite.
+        const int MARGE_H = 48;
+        public int MargeL = 192;
         void Cadrer(int x, int y, int l, int h)
         {
             this.x = x; this.y = y; this.l = l; this.h = h;
             bool dedans = x >= fx && y >= fy && x + l <= fx + fl && y + h <= fy + fh;
-            if (!dedans || fl > l * 2 + 128 || fh > h * 2 + 64)
+            if (!dedans || fl > l * 2 + 4 * MargeL || fh > h * 2 + 4 * MARGE_H)
             {
-                int mx = Math.Max(32, l / 4), my = Math.Max(16, h / 4);
+                int mx = Math.Max(MargeL, l / 4), my = Math.Max(MARGE_H, h / 4);
                 fx = x - mx; fy = y - my; fl = l + 2 * mx; fh = h + 2 * my;
                 Win32.SetWindowPos(Hwnd, IntPtr.Zero, fx, fy, fl, fh, Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
             }
@@ -145,6 +169,13 @@ namespace Design.Natif
         public void AfficherSous(IntPtr dessus)
         {
             Visible = true;
+            if (endormie)
+            {
+                endormie = false;
+                foreach (var v in verres) v.Opacity = opacite;
+                if (Win32.GetWindow(Hwnd, Win32.GW_HWNDPREV) != dessus) PoserSous(dessus);
+                return;
+            }
             Win32.SetWindowPos(Hwnd, dessus, fx, fy, fl, fh, Win32.SWP_SHOWWINDOW | Win32.SWP_NOACTIVATE);
         }
 
@@ -155,8 +186,8 @@ namespace Design.Natif
 
         public void Masquer()
         {
-            if (!Visible) return;
-            Visible = false;
+            if (!Montree) return;
+            Visible = false; endormie = false;
             Win32.ShowWindow(Hwnd, Win32.SW_HIDE);
         }
 

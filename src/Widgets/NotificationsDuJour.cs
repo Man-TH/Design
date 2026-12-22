@@ -24,6 +24,7 @@ namespace Design.Widgets
         public override Format[] Formats { get { return new[] { Format.Moyen, Format.Petit }; } }
         public override bool ADroite { get { return true; } }
         public override TimeSpan Rythme { get { return TimeSpan.FromMinutes(10); } }
+        public override bool SuitLHeure { get { return true; } }
         public override Action Ouvrir { get { return delegate { Win32.Touches(global::Design.Barre.Raccourci.Touches("Win+N")); }; } }
 
         // Sans île, dans la planche des widgets : aucune notification.

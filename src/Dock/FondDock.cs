@@ -10,6 +10,7 @@ namespace Design.Dock
         public FondDock() : base("Design.DockFond", false, true) { }
 
         protected override float Rayon { get { return rayon; } }
+        protected override float EchelleDepart { get { return -1; } }   // le dock règle lui-même son mouvement
         protected override Couleur Fond { get { return Theme.DockFond; } }
         protected override Couleur Bord { get { return Theme.DockBord; } }
         protected override Couleur? BordExterieur { get { return Theme.DockBordExterieur; } }

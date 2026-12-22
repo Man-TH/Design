@@ -173,20 +173,18 @@ namespace Design.Natif
         {
             var triees = new List<FenetreApp>(fenetres);
             triees.Sort((a, b) => a.Ordre.CompareTo(b.Ordre));
-            foreach (var f in triees)
-            {
-                if (Win32.IsIconic(f.Hwnd)) ShowWindowAsync(f.Hwnd, Win32.SW_RESTORE);
-                Win32.SetForegroundWindow(f.Hwnd);
-            }
+            PremierPlan.Ramener(triees.ConvertAll(f => f.Hwnd));
         }
 
         public static void Reduire(List<FenetreApp> fenetres)
         {
+            PremierPlan.Annuler();
             foreach (var f in fenetres) ShowWindowAsync(f.Hwnd, Win32.SW_MINIMIZE);
         }
 
         public static void Fermer(List<FenetreApp> fenetres)
         {
+            PremierPlan.Annuler();
             foreach (var f in fenetres) Win32.PostMessage(f.Hwnd, Win32.WM_SYSCOMMAND, new IntPtr(Win32.SC_CLOSE), IntPtr.Zero);
         }
 

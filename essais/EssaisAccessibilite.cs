@@ -41,7 +41,7 @@ namespace Design.Essais
                 {
                     ElementMenu.Ligne("Alpha", "Ctrl+N", "\uE710", delegate { choisis++; }), ElementMenu.Separation(),
                     ElementMenu.Case("Bêta", true, delegate { }), ElementMenu.Case("Gamma", false, delegate { })
-                }, 200, 200, 200, null);
+                }, -3000, 200, 200, null);   // hors de l'écran : la vraie souris ne change pas la ligne visée
                 var iid = new Guid("618736E0-3C3D-11CF-810C-00AA00389B71");
                 object o;
                 Egal(0, AccessibleObjectFromWindow(menu.Hwnd, -4, ref iid, out o), "lecteur d'écran : le menu répond");

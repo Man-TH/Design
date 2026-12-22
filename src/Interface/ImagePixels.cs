@@ -46,6 +46,21 @@ namespace Design.Interface
             return r;
         }
 
+        // Réduction assez grande pour ce côté, par paliers de 4 px : entre deux paliers, le dessin au point près finit
+        // l'ajustement sans perte visible, et quatre fois moins de réductions sont calculées.
+        const int PALIER = 4;
+        internal ImagePixels Palier(float cote) { return Reduite(Math.Min(Largeur, ((int)Math.Ceiling(cote) + PALIER - 1) / PALIER * PALIER)); }
+
+        // Pixels entourés d'une ligne vide de chaque côté : le bord d'une icône posée entre deux pixels se fond.
+        uint[] bordee;
+        internal uint[] Bordee()
+        {
+            if (bordee != null) return bordee;
+            var b = new uint[(Largeur + 2) * (Hauteur + 2)];
+            for (int y = 0; y < Hauteur; y++) Buffer.BlockCopy(Pixels, y * Largeur * 4, b, ((y + 1) * (Largeur + 2) + 1) * 4, Largeur * 4);
+            return bordee = b;
+        }
+
         static byte Octet(float v) { return (byte)(v < 0 ? 0 : v > 255 ? 255 : v + .5f); }
 
         public void OublierReductions() { reductions = null; }

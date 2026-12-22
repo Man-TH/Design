@@ -54,6 +54,28 @@ namespace Design.Essais
             finally { Win32.DestroyWindow(m); Win32.DestroyWindow(c); Win32.DestroyWindow(a); Win32.DestroyWindow(b); Win32.DestroyWindow(t); }
         }
 
+        // Demande du premier plan : refus repris, bornes, abandon ; et le clic qui réduit ou non.
+        static void PremierPlanTenace()
+        {
+            foreach (int refus in new[] { 0, 1, 2 })
+            {
+                int demandes = 1, droits = 0;   // la première demande précède l'attente
+                bool droitAvant = true;
+                int n = PremierPlan.Insister(r => demandes > refus, delegate { droitAvant &= droits == demandes; demandes++; }, delegate { droits++; }, ms => { }, () => true);
+                Verifier(n == refus && droits == refus && droitAvant, "premier plan : obtenu après " + refus + " refus, droit repris avant chaque nouvelle demande (" + n + ", " + droits + ")");
+            }
+            int essais = 0, attendu = 0;
+            Egal(PremierPlan.ECHEC, PremierPlan.Insister(r => false, delegate { essais++; }, delegate { }, ms => attendu += ms, () => true), "premier plan : toujours refusé, dit");
+            Verifier(essais == 2 && attendu > 500 && attendu < 1200, "premier plan : reprises bornées (" + essais + " en " + attendu + " ms)");
+            int tours = 0; bool redemande = false;
+            Egal(PremierPlan.ABANDON, PremierPlan.Insister(r => false, delegate { redemande = true; }, delegate { }, ms => tours++, () => tours < 3), "premier plan : un autre geste arrête les reprises");
+            Verifier(!redemande, "premier plan : rien n'est redemandé après un autre geste");
+            Verifier(PremierPlan.DoitReduire(true, int.MaxValue), "clic au dock : application devant, réduite");
+            Verifier(PremierPlan.DoitReduire(true, 5000), "clic au dock : devant depuis cinq secondes, réduite");
+            Verifier(!PremierPlan.DoitReduire(true, 300), "clic au dock : second clic aussitôt, pas réduite");
+            Verifier(!PremierPlan.DoitReduire(false, int.MaxValue), "clic au dock : application derrière, jamais réduite");
+        }
+
         static bool Marquee(IntPtr h) { return ((long)Win32.GetWindowLongPtr(h, Win32.GWL_EXSTYLE) & 0x8) != 0; }
 
         // B vient après « dessus » dans l'empilement.

@@ -15,6 +15,7 @@ namespace Design.Widgets
         public override string Nom { get { return Langue.T("Corbeille", "Recycle Bin"); } }
         public override Format[] Formats { get { return new[] { Format.Petit }; } }
         public override bool ADroite { get { return true; } }
+        public override bool Lent { get { return true; } }   // compter une corbeille bien remplie prend du temps
         public override TimeSpan Rythme { get { return TimeSpan.FromMinutes(1); } }
         public override Action Ouvrir { get { return OuvrirCorbeille; } }
 

@@ -9,7 +9,7 @@ namespace Design.Barre
     // s'en passer.
     public sealed class RaccourciLanceur : IDisposable
     {
-        public const string CLE = "lanceur.raccourci", DEFAUT = "Alt+Espace";
+        public const string CLE = "lanceur.raccourci", CLE_GARDE = "lanceur.raccourci.garde", DEFAUT = "Alt+Espace";
         public const int WM_HOTKEY = 0x0312;
         public const uint ALT = 1, CTRL = 2, MAJ = 4, WIN = 8;
         const uint SANS_REPETITION = 0x4000;
@@ -22,10 +22,10 @@ namespace Design.Barre
         {
             this.fenetre = fenetre;
             string r = Reglages.Texte(CLE, DEFAUT);
-            Choisi = r.Length == 0 ? DEFAUT : r;
+            Choisi = r.Length > 0 ? r : Reglages.Texte(CLE_GARDE, DEFAUT);
         }
 
-        // Le raccourci réglé, ou celui par défaut s'il est coupé.
+        // Le raccourci réglé, même coupé, ou celui par défaut.
         public string Choisi { get; private set; }
 
         // Au démarrage, un refus reste au journal : l'utilisateur n'a encore rien demandé.
@@ -38,7 +38,7 @@ namespace Design.Barre
         public void Activer(bool oui)
         {
             Rendre();
-            if (!oui) { Reglages.Ecrire(CLE, ""); Journal.Info("Raccourci du lanceur : coupé"); return; }
+            if (!oui) { Reglages.Ecrire(CLE_GARDE, Choisi); Reglages.Ecrire(CLE, ""); Journal.Info("Raccourci du lanceur : coupé"); return; }
             if (Prendre(Choisi, true)) Reglages.Ecrire(CLE, Choisi);
         }
 

@@ -2,7 +2,7 @@
 
 # Design
 
-A top bar, a dock, a live island, a launcher and desktop widgets for Windows, in one 640 KB executable.
+A top bar, a dock, a live island, a launcher and desktop widgets for Windows, in one 700 KB executable.
 
 [![Checks](https://github.com/Man-TH/design/actions/workflows/verifier.yml/badge.svg)](https://github.com/Man-TH/design/actions/workflows/verifier.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -23,6 +23,8 @@ the volume to change it, middle-click to mute.
 
 **Dock.** Icons grow under the pointer and show live previews of their windows, download progress and badges. Drop a document
 on an app to open it there, or hold it over the icon to bring the window forward first.
+
+**Keyboard.** Win+T goes to the dock, Win+B to the bar, and the arrow keys do the rest.
 
 **Live island.** Whatever is going on shows up in the middle of the bar: the current track, a notification, a finished
 download, a screenshot you just took. When an app is listening to your microphone, the island names it, and one click mutes it.
@@ -89,7 +91,6 @@ subfolder and go with it.
 
 ## Known limits
 
-- Screen readers can read and press every button, but the bar and the dock cannot be reached from the keyboard yet.
 - The bar, the dock and the widgets appear on the main display only.
 - Windows 10 support comes from checking every API the program calls. Nobody has reported running it there yet; if you do,
   [tell us how it went](../../issues).

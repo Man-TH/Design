@@ -84,6 +84,8 @@ namespace Design.Interface
         public static readonly Couleur ToucheBord = new Couleur(255, 255, 255, .16f);
         public static readonly Couleur ToucheFondSelection = new Couleur(255, 255, 255, .20f);
         public static readonly Couleur ToucheBordSelection = new Couleur(255, 255, 255, .45f);
+        // Ligne choisie d'une action qui supprime.
+        public static readonly Couleur Danger = new Couleur(0xC4, 0x2B, 0x1C, 1f), DangerHaut = new Couleur(0xDB, 0x44, 0x35, 1f);
         public static readonly Couleur Ombre = new Couleur(0, 0, 0, .5f);
 
         // Verre du dock, des menus, des bulles et des volets ; pas des widgets, qui sont du contenu. Le bord
@@ -114,6 +116,9 @@ namespace Design.Interface
         public static readonly Police MenuGlyphe = new Police(ICONES, 14f, DirectWrite.GRAISSE_NORMALE);
         public static readonly Police MenuChevron = new Police(ICONES, 9f, DirectWrite.GRAISSE_NORMALE);
 
+        // Curseur dans un menu.
+        public const int RegletteHauteur = 34, RegletteLargeurMin = 190, RegletteValeur = 44, ReglettePiste = 4, RegletteBouton = 14;
+
         // Dock. Mesures pour une case de 48 px, mises à l'échelle de la taille choisie.
         public const int DockCaseBase = 48, DockCaseMin = 32, DockCaseMax = 96, DockMargeBase = 5, DockSepBase = 13, DockRayonBase = 18;
         public const int DockEcartEcran = 6, DockIconeSource = 128;
@@ -138,6 +143,7 @@ namespace Design.Interface
         // Bulle du dock : nom de l'application, puis aperçu de ses fenêtres.
         public static Couleur BulleFond { get { return Fond(36, 36, 40, .78f); } }
         public static readonly Couleur BulleBord = new Couleur(255, 255, 255, .22f);
+        public const int EtiquetteRayon = 8, EtiquetteEcart = 7;
         public const int BulleRayon = 6, BulleMargeH = 11, BulleMargeV = 5, BulleEcart = 10;
         public const int ApercuLargeur = 236, ApercuHauteur = 138, ApercuMarge = 10, ApercuRayon = 14, ApercuEcart = 10, ApercuLegende = 26, ApercuMax = 5;
         // La légende passe au-dessus de la vignette pour loger la croix de fermeture, rouge au survol comme

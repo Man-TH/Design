@@ -17,7 +17,14 @@ namespace Design.Barre
 
         public static readonly Arret[] Tuiles = { Arret.Veille, Arret.Redemarrer, Arret.Eteindre };
         int choisie = 2;                // « Éteindre » par défaut
-        bool rouvrir = true;
+
+        // Case « Rouvrir les applications », gardée d'une fois sur l'autre.
+        public static bool Rouvrir
+        {
+            get { return Reglages.Entier("arret.rouvrir", 1) != 0; }
+            set { Reglages.Ecrire("arret.rouvrir", value ? 1 : 0); }
+        }
+
         // Remplacée par les essais. Vrai si Windows accepte.
         public Func<Arret, bool, bool> Executer = Alimentation.Executer;
 
@@ -56,7 +63,7 @@ namespace Design.Barre
         {
             var e = Win32.EcranPrincipal();
             int x = e.Left + (e.Largeur - LARGEUR) / 2, y = e.Top + Math.Max(Theme.BarreHauteur + 40, (e.Hauteur - HAUTEUR) / 3);
-            choisie = 2; rouvrir = true;
+            choisie = 2;
             OuvrirVolet(x, y, LARGEUR, HAUTEUR, null);
             Journal.Info("Arrêt : boîte ouverte" + (Win32.GetForegroundWindow() == Hwnd ? " au premier plan" : " SANS le premier plan"));
         }
@@ -67,26 +74,66 @@ namespace Design.Barre
         void Choisir(Arret a)
         {
             Fermer();
-            if (!Executer(a, rouvrir)) Journal.Erreur("Arrêt : « " + Nom(a) + " » non accepté par Windows");
+            // Windows coupe le programme pendant l'arrêt : le dernier choix doit déjà être sur le disque.
+            if (!Sauvegarde.Vider(1000)) Journal.Erreur("Arrêt : réglages encore en écriture");
+            if (!Executer(a, Rouvrir)) Journal.Erreur("Arrêt : « " + Nom(a) + " » non accepté par Windows");
         }
 
         internal override string NomLu { get { return Langue.T("Redémarrer ou arrêter", "Restart or shut down"); } }
-        protected override string CleVisee { get { return "t" + choisie; } }
-        protected override int EtatDeZone(string cle) { return cle == "rouvrir" && rouvrir ? SurfaceLue.COCHE : 0; }
+        protected override string CleVisee { get { return Cle(choisie); } }
+        protected override int EtatDeZone(string cle) { return cle == "rouvrir" && Rouvrir ? SurfaceLue.COCHE : 0; }
 
         protected override void Touche(int vk)
         {
             if (!Ouvert) return;
             if (vk == 0x1B) Fermer();
-            else if (vk == 0x25) { choisie = Math.Max(0, choisie - 1); Redessiner(); }
-            else if (vk == 0x27 || vk == 0x09) { choisie = (choisie + 1) % Tuiles.Length; Redessiner(); }
-            else if (vk == 0x0D) Choisir(Tuiles[choisie]);
-            else if (vk == 0x20) { rouvrir = !rouvrir; Redessiner(); }
+            else if (vk == 0x0D) Activer();
+            else if (vk == 0x20) { if (choisie == SESSION || choisie == ANNULER) Activer(); else BasculerRouvrir(); }
+            else { choisie = Voisine(choisie, vk, Win32.GetKeyState(0x10) < 0); Redessiner(); }
         }
+
+        void Activer()
+        {
+            if (choisie < Tuiles.Length) Choisir(Tuiles[choisie]);
+            else if (choisie == ROUVRIR) BasculerRouvrir();
+            else if (choisie == SESSION) Choisir(Arret.FermerSession);
+            else Fermer();
+        }
+
+        void BasculerRouvrir() { Rouvrir = !Rouvrir; Redessiner(); }
+
+        // Rangs atteints au clavier : les tuiles, la case, puis les deux boutons du bas.
+        const int ROUVRIR = 3, SESSION = 4, ANNULER = 5, RANGS = 6;
+
+        static string Cle(int rang) { return rang < Tuiles.Length ? "t" + rang : rang == ROUVRIR ? "rouvrir" : rang == SESSION ? "session" : "annuler"; }
+
+        // Rang visé après une touche : Tab tourne dans la rangée, ↑ et ↓ passent des tuiles au bas de la boîte.
+        public static int Voisine(int rang, int vk, bool maj)
+        {
+            const int TAB = 0x09, GAUCHE = 0x25, HAUT = 0x26, DROITE = 0x27, BAS = 0x28;
+            if (vk == TAB)
+            {
+                int debut = rang < ROUVRIR ? 0 : ROUVRIR, nombre = rang < ROUVRIR ? ROUVRIR : RANGS - ROUVRIR;
+                return debut + (rang - debut + (maj ? nombre - 1 : 1)) % nombre;
+            }
+            if (rang < ROUVRIR)
+            {
+                if (vk == GAUCHE) return Math.Max(0, rang - 1);
+                if (vk == DROITE) return (rang + 1) % ROUVRIR;
+                return vk == BAS ? ROUVRIR : rang;
+            }
+            if (vk == HAUT) return rang == ROUVRIR ? 0 : ROUVRIR;
+            if (vk == BAS) return rang == ROUVRIR ? SESSION : rang;
+            if (vk == GAUCHE && rang == ANNULER) return SESSION;
+            return vk == DROITE && rang == SESSION ? ANNULER : rang;
+        }
+
+        // Repère du clavier autour de la case ou d'un bouton.
+        static void Viser(Pinceau p, RectF r, bool vise) { if (vise) p.ContourArrondi(new RectF(r.G - 3, r.H - 3, r.D + 3, r.B + 3), 10, Theme.Accent, 2); }
 
         protected override void DessinerContenu(Pinceau p)
         {
-            Peindre(p, Cadre, choisie, rouvrir, EstSurvolee, DeclarerZone, Choisir, delegate { rouvrir = !rouvrir; Redessiner(); }, Fermer);
+            Peindre(p, Cadre, choisie, Rouvrir, EstSurvolee, DeclarerZone, Choisir, BasculerRouvrir, Fermer);
         }
 
         public const int LargeurBoite = LARGEUR, HauteurBoite = HAUTEUR;
@@ -121,6 +168,7 @@ namespace Design.Barre
             else p.ContourArrondi(boite, 5, Theme.ToucheBordSelection, 1.2f);
             if (rouvrir) p.Ecrire("\uE73E", boite, Theme.MenuChevron, Theme.Texte, DirectWrite.ALIGNE_CENTRE, false);
             p.Ecrire(Langue.T("Rouvrir les applications à la prochaine ouverture de session", "Reopen apps the next time you sign in"), new RectF(boite.D + 10, yc - 1, c.D - MARGE, yc + 19), Texte, Theme.Texte);
+            Viser(p, boite, choisie == ROUVRIR);
             zone("rouvrir", new RectF(c.G + MARGE, yc - 4, c.D - MARGE, yc + 22), basculer, null);
 
             // Bas : « Fermer la session » à gauche, « Annuler » à droite.
@@ -130,11 +178,13 @@ namespace Design.Barre
             p.RemplirArrondi(session, 8, survolee("session") ? TuileSurvol : Bouton);
             p.Ecrire(Glyphe(Arret.FermerSession), new RectF(session.G + 12, session.H, session.G + 30, session.B), Theme.MenuGlyphe, Theme.Texte, DirectWrite.ALIGNE_CENTRE, false);
             p.Ecrire(Nom(Arret.FermerSession), new RectF(session.G + 36, session.H, session.D, session.B), Theme.Menu, Theme.Texte);
+            Viser(p, session, choisie == SESSION);
             zone("session", session, delegate { choisir(Arret.FermerSession); }, null);
             float la = Pinceau.Largeur(Langue.T("Annuler", "Cancel"), Theme.Menu) + 36;
             var annuler_ = new RectF(c.D - MARGE - la, yb, c.D - MARGE, yb + 32);
             p.RemplirArrondi(annuler_, 8, survolee("annuler") ? TuileSurvol : Bouton);
             p.Ecrire(Langue.T("Annuler", "Cancel"), annuler_, Theme.Menu, Theme.Texte, DirectWrite.ALIGNE_CENTRE, false);
+            Viser(p, annuler_, choisie == ANNULER);
             zone("annuler", annuler_, annuler, null);
         }
     }

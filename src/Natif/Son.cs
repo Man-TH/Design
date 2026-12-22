@@ -35,6 +35,19 @@ namespace Design.Natif
             return volume.SetMute(muet, ref contexte) >= 0;
         }
 
+        // Niveau de Windows à l'instant, de 0 à 1. L'écrire rétablit le son, comme les touches du clavier.
+        public float NiveauDirect
+        {
+            get { float n; return volume != null && volume.GetMasterVolumeLevelScalar(out n) == 0 ? n : 0; }
+            set
+            {
+                if (volume == null) return;
+                var contexte = Guid.Empty;
+                volume.SetMasterVolumeLevelScalar(Math.Max(0, Math.Min(1, value)), ref contexte);
+                if (value > 0 && Muet) volume.SetMute(false, ref contexte);
+            }
+        }
+
         // capture : suit le micro par défaut au lieu de la sortie.
         public Son(Action signaler, bool capture) { this.signaler = signaler; flux = capture ? CAPTURE : RENDU; avis = new Avis(this); }
 

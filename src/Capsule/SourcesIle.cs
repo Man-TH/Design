@@ -26,10 +26,10 @@ namespace Design.Capsule
         readonly Notifications notifications;
         readonly Capacites capacites;
         readonly List<FileSystemWatcher> dossiers = new List<FileSystemWatcher>();
-        readonly Queue<string> captures = new Queue<string>();
+        LectureEnFile<Activite> fichiers;   // captures et téléchargements, lus hors du fil de l'interface
         readonly Dictionary<string, Activite> durables = new Dictionary<string, Activite>();
         readonly List<Activite> recents = new List<Activite>();   // en mémoire seulement, car le contenu peut être privé
-        readonly Dictionary<string, ImagePixels> icones = new Dictionary<string, ImagePixels>();
+        IconesApart icones;
         readonly Dictionary<IntPtr, float> dernieresParts = new Dictionary<IntPtr, float>();
         int messageShell;
         float niveau = -1; bool muet; int sorties;
@@ -75,6 +75,8 @@ namespace Design.Capsule
         {
             this.fenetre = fenetre;
             Action poster = delegate { Win32.PostMessage(fenetre, MessageAvis, IntPtr.Zero, IntPtr.Zero); };
+            fichiers = new LectureEnFile<Activite>(poster);
+            icones = new IconesApart(poster, id => Applications.IconeApart(id, ICONE));
             son = new Son(poster);
             confidentialite = new Confidentialite(poster);
             notifications = new Notifications(poster);
@@ -114,8 +116,8 @@ namespace Design.Capsule
             try
             {
                 var w = new FileSystemWatcher(chemin) { NotifyFilter = NotifyFilters.FileName, IncludeSubdirectories = false };
-                w.Created += (o, e) => { lock (captures) captures.Enqueue(e.FullPath); Win32.PostMessage(fenetre, MessageAvis, IntPtr.Zero, IntPtr.Zero); };
-                w.Renamed += (o, e) => { lock (captures) captures.Enqueue(e.FullPath); Win32.PostMessage(fenetre, MessageAvis, IntPtr.Zero, IntPtr.Zero); };
+                w.Created += (o, e) => { string f = e.FullPath; fichiers.Ajouter(() => Capture(f)); };
+                w.Renamed += (o, e) => { string f = e.FullPath; fichiers.Ajouter(() => Capture(f)); };
                 w.EnableRaisingEvents = true;
                 dossiers.Add(w);
             }
@@ -209,22 +211,20 @@ namespace Design.Capsule
                     Annoncer(new Activite { Genre = Genre.Volume, Cle = "volume", Titre = muet ? Langue.T("Son coupé", "Muted") : "Volume", Part = muet ? 0 : niveau, Glyphe = Son.Glyphe(true, niveau, muet) });
             }
             foreach (var n in notifications.Prendre()) { if (Recue != null) Recue(n); Notifier(n); }
-            for (;;)
-            {
-                string chemin;
-                lock (captures) { if (captures.Count == 0) break; chemin = captures.Dequeue(); }
-                Capture(chemin);
-            }
+            Activite lue;
+            while (fichiers.Prendre(out lue)) if (lue != null) Annoncer(lue);
+            if (icones.Recevoir()) Signaler();
             RelireMachine();
             if (change) Signaler();
         }
 
-        void Capture(string chemin)
+        // Null si le fichier n'est pas une capture, ou n'est pas complet à temps.
+        static Activite Capture(string chemin)
         {
             string ext = Path.GetExtension(chemin).ToLowerInvariant();
             bool video = ext == ".mp4" || ext == ".mkv" || ext == ".mov";
-            if (!video && ext != ".png" && ext != ".jpg" && ext != ".jpeg") return;
-            if (!Lisible(chemin)) return;
+            if (!video && ext != ".png" && ext != ".jpg" && ext != ".jpeg") return null;
+            if (!Lisible(chemin)) return null;
             var vignette = Applications.Vignette(chemin, VIGNETTE);
             if (vignette != null)
             {
@@ -232,14 +232,13 @@ namespace Design.Capsule
                 FormesCapsule.TailleVignette(vignette.Largeur, vignette.Hauteur, out vl, out vh);
                 vignette = vignette.Arrondie(Theme.CapsuleVignetteRayon * vignette.Hauteur / vh);
             }
-            var a = new Activite
+            return new Activite
             {
                 Genre = Genre.Capture, Cle = "capture", Titre = video ? Langue.T("Enregistrement d’écran", "Screen recording") : Langue.T("Capture d’écran", "Screenshot"), Detail = Path.GetFileName(chemin),
                 Glyphe = video ? "\uE714" : "\uE722", Etendue = true, ImageLarge = true,
                 Image = vignette,
                 Ouvrir = delegate { Applications.Lancer(chemin); },
             };
-            Annoncer(a);
         }
 
         // Le fichier est complet quand il s'ouvre sans partage d'écriture : l'outil de capture l'a refermé.
@@ -301,13 +300,13 @@ namespace Design.Capsule
                 return;
             }
             string id = n.Identifiant;
-            Annoncer(new Activite
+            Annoncer(AvecIcone(id, new Activite
             {
                 Genre = Genre.Notification, Cle = "notification", Source = n.Application,
                 Titre = n.Titre, Detail = n.Texte.Length > 0 ? n.Texte : (n.Titre == n.Application ? "" : n.Application),
-                Image = Icone(id), Glyphe = "\uEA8F", Etendue = true, SansBouton = true,
+                Glyphe = "\uEA8F", Etendue = true, SansBouton = true,
                 Ouvrir = id == null ? (Action)null : delegate { Fenetres.MontrerOuLancer(id); },
-            });
+            }));
         }
 
         // ---------- presse-papiers ----------
@@ -392,7 +391,7 @@ namespace Design.Capsule
                 {
                     string id = IdDeFenetre(p.Key);
                     IntPtr h = p.Key;
-                    a = new Activite { Genre = Genre.Progression, Cle = cle, Debut = DateTime.Now, Des = DateTime.Now + Activites.ProgressionInstallee, Titre = id == null ? "Application" : Applications.Nom(id), Image = Icone(id), Glyphe = "\uE896", Ouvrir = delegate { Fenetres.Montrer(new List<FenetreApp> { new FenetreApp { Hwnd = h } }); } };
+                    a = AvecIcone(id, new Activite { Genre = Genre.Progression, Cle = cle, Debut = DateTime.Now, Des = DateTime.Now + Activites.ProgressionInstallee, Titre = id == null ? "Application" : Applications.Nom(id), Glyphe = "\uE896", Ouvrir = delegate { Fenetres.Montrer(new List<FenetreApp> { new FenetreApp { Hwnd = h } }); } });
                     durables[cle] = a;
                     Journal.Info("Île : progression de « " + a.Titre + " »");
                     change = true;
@@ -426,13 +425,8 @@ namespace Design.Capsule
             return Applications.IdentifiantDeProcessus(pid, exe) ?? exe;
         }
 
-        ImagePixels Icone(string id)
-        {
-            if (id == null) return null;
-            ImagePixels i;
-            if (!icones.TryGetValue(id, out i)) { i = Applications.Icone(id, ICONE); icones[id] = i; }
-            return i;
-        }
+        // L'activité paraît tout de suite avec son glyphe ; l'icône de l'application le remplace dès qu'elle est lue.
+        Activite AvecIcone(string id, Activite a) { icones.Demander(id, i => a.Image = i); return a; }
 
         // ---------- attention ----------
 
@@ -447,7 +441,7 @@ namespace Design.Capsule
                 if (h == Win32.GetForegroundWindow() || durables.ContainsKey(cle) || !Fenetres.DeLaBarre(h)) return;
                 string id = IdDeFenetre(h);
                 IntPtr f = h;
-                var a = new Activite { Genre = Genre.Attention, Cle = cle, Debut = DateTime.Now, Titre = id == null ? "Application" : Applications.Nom(id), Detail = Win32.Titre(h), Image = Icone(id), Glyphe = "\uEA8F", Ouvrir = delegate { Fenetres.Montrer(new List<FenetreApp> { new FenetreApp { Hwnd = f } }); } };
+                var a = AvecIcone(id, new Activite { Genre = Genre.Attention, Cle = cle, Debut = DateTime.Now, Titre = id == null ? "Application" : Applications.Nom(id), Detail = Win32.Titre(h), Glyphe = "\uEA8F", Ouvrir = delegate { Fenetres.Montrer(new List<FenetreApp> { new FenetreApp { Hwnd = f } }); } });
                 durables[cle] = a;
                 Journal.Info("Île : « " + a.Titre + " » demande l'attention");
                 Signaler();

@@ -76,6 +76,11 @@ namespace Design.Natif
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
         [DllImport("user32.dll")] public static extern bool SystemParametersInfo(int action, int param, ref RECT r, int winIni);
         [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+        // Où était la souris quand le message en cours a été émis. Après un geste vif, elle est déjà loin quand on le
+        // traite : juger un clic ou un glisser sur GetCursorPos les confondrait.
+        public static POINT PlaceDuMessage() { int p = GetMessagePos(); return new POINT { X = (short)(p & 0xFFFF), Y = (short)(p >> 16) }; }
+        [DllImport("user32.dll")] static extern int GetMessagePos();
+        [DllImport("user32.dll")] public static extern int GetMessageTime();
         public const uint SMTO_ABORTIFHUNG = 0x2, MONITOR_DEFAULTTOPRIMARY = 1, MONITOR_DEFAULTTONEAREST = 2, GA_ROOT = 2;
         public const int SPI_GETWORKAREA = 0x30, SPI_SETWORKAREA = 0x2F;
 
@@ -171,6 +176,7 @@ namespace Design.Natif
         public static readonly IntPtr IDC_ARROW = new IntPtr(32512), IDC_SIZEWE = new IntPtr(32644);
         [DllImport("user32.dll")] public static extern IntPtr SetCapture(IntPtr h);
         [DllImport("user32.dll")] public static extern bool ReleaseCapture();
+        [DllImport("user32.dll")] public static extern short GetKeyState(int vk);
         public const int WM_CAPTURECHANGED = 0x0215;
         public static int BasMot(IntPtr l) { return (short)((long)l & 0xFFFF); }
         public static int HautMot(IntPtr l) { return (short)(((long)l >> 16) & 0xFFFF); }

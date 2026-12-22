@@ -135,7 +135,7 @@ namespace Design.Widgets
             return l;
         }
 
-        static string NomTaille(Format f) { return f == Format.Petit ? Langue.T("Petit", "Small") : f == Format.Moyen ? Langue.T("Moyen", "Medium") : Langue.T("Grand", "Large"); }
+        internal static string NomTaille(Format f) { return f == Format.Petit ? Langue.T("Petit", "Small") : f == Format.Moyen ? Langue.T("Moyen", "Medium") : Langue.T("Grand", "Large"); }
 
         internal static List<KeyValuePair<string, List<Widget>>> Filtrer(List<KeyValuePair<string, List<Widget>>> familles, string texte)
         {
@@ -327,7 +327,7 @@ namespace Design.Widgets
                     saisie = TuileSous(Win32.BasMot(lp), Win32.HautMot(lp));
                     if (saisie != null)
                     {
-                        Win32.POINT c; Win32.GetCursorPos(out c);
+                        var c = Win32.PlaceDuMessage();
                         var a = EnFenetre(saisie.Apercu, Vue);
                         ax = c.X; ay = c.Y; dx = c.X - (X + (int)a.G); dy = c.Y - (Y + (int)a.H);
                     }
@@ -336,7 +336,7 @@ namespace Design.Widgets
                     if (saisie == null) break;
                     if (((long)wp & MK_LBUTTON) == 0) { if (glisse) Lacher(); saisie = null; break; }
                     {
-                        Win32.POINT c; Win32.GetCursorPos(out c);
+                        var c = Win32.PlaceDuMessage();
                         if (!glisse)
                         {
                             if (Math.Abs(c.X - ax) < Win32.GetSystemMetrics(SM_CXDRAG) && Math.Abs(c.Y - ay) < Win32.GetSystemMetrics(SM_CYDRAG)) break;
@@ -364,7 +364,7 @@ namespace Design.Widgets
         void Lacher()
         {
             var t = saisie;
-            Win32.POINT c; Win32.GetCursorPos(out c);
+            var c = Win32.PlaceDuMessage();
             var carte = fantome.Carte;
             Finir();
             if (t == null) return;

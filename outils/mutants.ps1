@@ -1,18 +1,21 @@
 ﻿# Banc de mutants : introduit un défaut à la fois dans une copie des sources, recompile et rejoue les essais,
 # qui doivent échouer. La copie intacte sert de témoin.
 # Usage : powershell -ExecutionPolicy Bypass -File outils\mutants.ps1 [-Niveau regles|integration|verrou|tous]
-# [-Paralleles <n>] [-Maquette <dossier>] [-Modifies]
+# [-Paralleles <n>] [-Maquette <dossier>] [-Modifies] [-Fichiers <noms>]
 # -Modifies : seulement les défauts des fichiers changés depuis le dernier commit, et les lignes neuves de
 # mutants.txt.
+# -Fichiers : seulement les défauts de ces fichiers ("Menu.cs,Volet.cs").
 # Pour aller plus vite, chaque défaut joue d'abord les essais qui l'ont trouvé la fois précédente
-# (sortie\historique_banc.txt). S'ils ne le trouvent plus, le passage complet décide.
+# (sortie\historique_banc.txt) ou, s'il est neuf, ceux qui trouvent le plus de défauts dans son fichier. S'ils
+# ne le trouvent pas, le passage complet décide.
+# Les sources sont copiées une fois ; chaque fil les reçoit par liens durs et ne réécrit que le fichier changé.
 # Les règles tournent en parallèle ; l'intégration et le verrou, qui prennent l'écran, un par un. Tous en
 # priorité normale : en priorité basse, sur une machine occupée, les essais vont six fois moins vite et ceux
 # qui ont un délai échouent sans défaut. Au-delà de 4 fils, l'analyse antivirus de chaque exécutable annule
 # le gain.
 # Les mutants « maquette » ont besoin du prototype HTML (-Maquette), absent du dépôt ; sans lui, ils sont
 # « non jugés » et le banc sort en code 3.
-param([ValidateSet('regles', 'integration', 'verrou', 'tous')][string]$Niveau = 'regles', [string]$Maquette, [int]$Paralleles = 4, [switch]$Modifies)
+param([ValidateSet('regles', 'integration', 'verrou', 'tous')][string]$Niveau = 'regles', [string]$Maquette, [int]$Paralleles = 4, [switch]$Modifies, [string]$Fichiers)
 $ErrorActionPreference = 'Stop'
 $racine = Split-Path -Parent $PSScriptRoot
 # Copies laissées par un banc interrompu.
@@ -83,15 +86,17 @@ $jouer = {
 
 # Introduit le défaut, joue les essais, rétablit le fichier et rend le verdict.
 $muter = {
-  param([string]$dossier, $m, [string]$maquette, $jouer, $historique)
+  param([string]$dossier, $m, [string]$maquette, $jouer, $historique, [string]$base)
   $f = Join-Path $dossier $m.Fichier
   $texte = [IO.File]::ReadAllText($f).Replace("`r`n", "`n")
   $n = ([regex]::Matches($texte, [regex]::Escape($m.Cherche))).Count
   if ($n -ne 1) { return [pscustomobject]@{ M = $m; R = "trouvé $n fois" } }
+  # Écrire à travers le lien changerait la source commune : on le retire d'abord.
+  [IO.File]::Delete($f)
   [IO.File]::WriteAllText($f, $texte.Replace($m.Cherche, $m.Remplace))
-  $premier = $null; if ($historique -and $historique.ContainsKey($m.Ligne)) { $premier = $historique[$m.Ligne] }
+  $premier = $null; if ($historique -and $historique.ContainsKey($m.Ligne)) { $premier = $historique[$m.Ligne] } elseif ($m.Probable) { $premier = $m.Probable }
   if ($m.Niveau -eq 'integration') { $premier = $m.Sections }
-  try { $r = & $jouer $dossier $m.Niveau $maquette $premier } finally { [IO.File]::WriteAllText($f, $texte) }
+  try { $r = & $jouer $dossier $m.Niveau $maquette $premier } finally { [IO.File]::Delete($f); [void](New-Item -ItemType HardLink -Path $f -Target (Join-Path $base $m.Fichier)) }
   # Premier groupe en échec, ou celui du plantage.
   $g = $null; $log = Join-Path $dossier 'essai.log'
   if ($r -eq 'tue' -and (Test-Path $log)) {
@@ -122,6 +127,12 @@ if (Test-Path $fichierHistorique) {
   foreach ($h in (Get-Content $fichierHistorique -Encoding UTF8)) { $i = $h.IndexOf("`t"); if ($i -gt 0) { $historique[$h.Substring($i + 1)] = $h.Substring(0, $i) } }
 }
 $mutants = @($mutants | Where-Object { $Niveau -eq 'tous' -or $_.Niveau -eq $Niveau -or ($Niveau -eq 'regles' -and $_.Niveau -eq 'maquette') })
+if ($Fichiers) {
+  $noms = $Fichiers -split ',' | ForEach-Object { $_.Trim() }
+  $mutants = @($mutants | Where-Object { $noms -contains (Split-Path -Leaf $_.Fichier) })
+  "Fichiers choisis : $($mutants.Count) défaut(s) sur $($lignes.Count)"
+  if ($mutants.Count -eq 0) { throw "Aucun défaut pour : $Fichiers" }
+}
 if ($Modifies) {
   $changes = @{}; $neuves = @{}
   [Console]::OutputEncoding = [Text.Encoding]::UTF8   # Git écrit en UTF-8
@@ -131,6 +142,17 @@ if ($Modifies) {
   $mutants = @($mutants | Where-Object { $changes.ContainsKey($_.Fichier) -or $neuves.ContainsKey($_.Ligne) })
   "Fichiers changés : $($mutants.Count) défaut(s) sur $($lignes.Count)"
   if ($mutants.Count -eq 0) { exit 0 }
+}
+# Groupe qui a trouvé le plus de défauts dans chaque fichier, pour les défauts neufs.
+$parFichier = @{}
+foreach ($h in $historique.Keys) {
+  $p = $h -split '(?<!\\)\|'; if ($p[0] -ne 'regles') { continue }
+  if (-not $parFichier.ContainsKey($p[1])) { $parFichier[$p[1]] = @{} }
+  $parFichier[$p[1]][$historique[$h]]++
+}
+foreach ($m in $mutants) {
+  if ($m.Niveau -ne 'regles' -or $historique.ContainsKey($m.Ligne) -or -not $parFichier.ContainsKey($m.Fichier)) { continue }
+  $m | Add-Member -NotePropertyName Probable -NotePropertyValue ($parFichier[$m.Fichier].GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1).Key
 }
 $enSerie = @($mutants | Where-Object { $_.Niveau -eq 'integration' -or $_.Niveau -eq 'verrou' })
 $enParallele = @($mutants | Where-Object { $_.Niveau -ne 'integration' -and $_.Niveau -ne 'verrou' })
@@ -143,10 +165,13 @@ if ($enSerie.Count -gt 0) {
 $pool = $null
 try {
   $fils = [math]::Max(1, [math]::Min($Paralleles, $enParallele.Count))
+  $base = Join-Path $copie 'base'
+  New-Item -ItemType Directory $base | Out-Null
+  foreach ($s in 'src', 'essais', 'outils') { Copy-Item (Join-Path $racine $s) $base -Recurse }
   $copies = @(for ($i = 0; $i -lt $fils; $i++) {
     $d = Join-Path $copie "c$i"
-    New-Item -ItemType Directory $d | Out-Null
-    foreach ($s in 'src', 'essais', 'outils') { Copy-Item (Join-Path $racine $s) $d -Recurse }
+    foreach ($x in Get-ChildItem $base -Recurse -Directory) { New-Item -ItemType Directory -Force ($d + $x.FullName.Substring($base.Length)) | Out-Null }
+    foreach ($x in Get-ChildItem $base -Recurse -File) { New-Item -ItemType HardLink -Path ($d + $x.FullName.Substring($base.Length)) -Target $x.FullName | Out-Null }
     $d
   })
 
@@ -189,10 +214,10 @@ try {
       $lot = @(for ($k = $i; $k -lt $enParallele.Count; $k += $fils) { $enParallele[$k] })
       $ps = [PowerShell]::Create(); $ps.RunspacePool = $pool
       [void]$ps.AddScript({
-        param($dossier, $lot, $maquette, $jouer, $muter, $historique)
+        param($dossier, $lot, $maquette, $jouer, $muter, $historique, $base)
         $jouer = [scriptblock]::Create($jouer); $muter = [scriptblock]::Create($muter)
-        foreach ($m in $lot) { & $muter $dossier $m $maquette $jouer $historique }
-      }).AddArgument($copies[$i]).AddArgument($lot).AddArgument($Maquette).AddArgument($jouer.ToString()).AddArgument($muter.ToString()).AddArgument($historique)
+        foreach ($m in $lot) { & $muter $dossier $m $maquette $jouer $historique $base }
+      }).AddArgument($copies[$i]).AddArgument($lot).AddArgument($Maquette).AddArgument($jouer.ToString()).AddArgument($muter.ToString()).AddArgument($historique).AddArgument($base)
       [pscustomobject]@{ Ps = $ps; Attente = $ps.BeginInvoke() }
     })
     foreach ($t in $taches) {
@@ -207,9 +232,9 @@ try {
     $bloques = @($resultats | Where-Object { $_.R -eq 'bloqué' })
     if ($bloques.Count -eq 0) { break }
     "Rejoués après refus de Windows : $($bloques.Count)"
-    foreach ($b in $bloques) { [void]$resultats.Remove($b); [void]$resultats.Add((& $muter $copies[0] $b.M $Maquette $jouer $historique)) }
+    foreach ($b in $bloques) { [void]$resultats.Remove($b); [void]$resultats.Add((& $muter $copies[0] $b.M $Maquette $jouer $historique $base)) }
   }
-  foreach ($m in $enSerie) { [void]$resultats.Add((& $muter $copies[0] $m $Maquette $jouer $historique)); Remettre }
+  foreach ($m in $enSerie) { [void]$resultats.Add((& $muter $copies[0] $m $Maquette $jouer $historique $base)); Remettre }
 
   $tues = 0; $survivants = @(); $invalides = @(); $nonJuges = @(); $bloques = @()
   foreach ($x in $resultats) {

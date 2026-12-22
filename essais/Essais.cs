@@ -36,7 +36,8 @@ namespace Design.Essais
         {
             string j = Path.Combine(Journal.Dossier, "journal.txt"), p = Path.Combine(Journal.Dossier, "journal.precedent.txt");
             File.WriteAllText(p, "ancienne génération");
-            File.WriteAllText(j, "témoin de la génération courante" + new string('x', 1024 * 1024));
+            File.WriteAllText(j, "témoin de la génération courante");
+            using (var s = File.OpenWrite(j)) s.SetLength(1024 * 1024 + 64);   // la taille seule compte : rien à écrire
             Journal.Info("après la bascule");
             Verifier(File.Exists(p) && File.ReadAllText(p).StartsWith("témoin de la génération courante"), "journal passé 1 Mo : gardé en génération précédente, l'ancienne remplacée");
             Verifier(File.ReadAllText(j).Contains("après la bascule") && new FileInfo(j).Length < 1000, "journal passé 1 Mo : un nouveau journal commence");
@@ -47,6 +48,8 @@ namespace Design.Essais
         public static int Main(string[] args)
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
+            // Une exception perdue est un échec comme un autre : dite, code 1, sans le rapport ni le vidage mémoire de Windows.
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => { Console.WriteLine("ÉCHEC : exception non rattrapée : " + e.ExceptionObject); Environment.Exit(1); };
             // Les essais ont leur propre dossier de données, vidé au début d'un passage complet. Les lecteurs
             // d'essai, lancés pendant ce passage, ne le vident pas.
             string donnees = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "donnees_essais");
@@ -104,6 +107,8 @@ namespace Design.Essais
             ajouter("Notifications", Notifications);
             ajouter("BannieresDeWindows", BannieresDeWindows);
             ajouter("AuDessusDuMac", AuDessusDuMac);
+            ajouter("PremierPlanTenace", PremierPlanTenace);
+            ajouter("PremierPlanParUneSeuleVoie", PremierPlanParUneSeuleVoie);
             ajouter("VersionsDeWindows", VersionsDeWindows);
             ajouter("Clics", Clics);
             ajouter("Icones", Icones);
@@ -119,6 +124,15 @@ namespace Design.Essais
             ajouter("Interactions", Interactions);
             ajouter("Enregistrements", Enregistrements);
             ajouter("Menus", Menus);
+            ajouter("Mouvements", Mouvements);
+            ajouter("BandeSansAttente", BandeSansAttente);
+            ajouter("CarteSansRepeint", CarteSansRepeint);
+            ajouter("ParcoursAuClavier", ParcoursAuClavier);
+            ajouter("RetourAuxOrigines", RetourAuxOrigines);
+            ajouter("DoublesAppuis", DoublesAppuis);
+            ajouter("PastilleEtEtiquette", PastilleEtEtiquette);
+            ajouter("FenetreImmobile", FenetreImmobile);
+            ajouter("SurfacePrete", SurfacePrete);
             ajouter("Dossiers", Dossiers);
             ajouter("Widgets", Widgets);
             ajouter("GalerieDesWidgets", GalerieDesWidgets);
@@ -223,6 +237,10 @@ namespace Design.Essais
             string nom = Applications.Nom(explorateur);
             Verifier(nom == ApplicationActive.NomAffiche(explorateur, "explorer.exe") && !nom.EndsWith(".exe", StringComparison.OrdinalIgnoreCase),
                      "exécutable réel nommé par sa description, pas par son fichier (« " + nom + " »)");
+            var lus = (System.Collections.IDictionary)typeof(Applications).GetField("nomsLus", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null);
+            Verifier(lus.Contains(explorateur) && Applications.Nom(explorateur) == nom, "un nom lu reste connu");
+            const string INCONNUE = "Design.Essai.ApplicationInconnue";
+            Verifier(Applications.Nom(INCONNUE) == INCONNUE && !lus.Contains(INCONNUE), "un identifiant encore inconnu de Windows sera redemandé");
             Verifier(ApplicationActive.EstBureau("Progman") && ApplicationActive.EstBureau("WorkerW"), "le bureau est reconnu");
             Verifier(!ApplicationActive.EstBureau("Notepad"), "une application n'est pas le bureau");
         }
@@ -334,6 +352,11 @@ namespace Design.Essais
             Verifier(MenusBarre.PourApplication("inconnu.exe") == MenusBarre.Applications["*"], "application sans table : menu générique");
             Egal("Rétablir le son", MenusBarre.ClicDroit("volume", true)[0].Libelle, "son coupé : le menu propose de le rétablir");
             Egal("Couper le son", MenusBarre.ClicDroit("volume", false)[0].Libelle, "son actif : le menu propose de le couper");
+            Egal("Câble", MenusBarre.ClicDroit("reseau", false, null, "Câble").Find(e => e.Detail != null).Detail, "menu du réseau : la liaison en état");
+            var casque = MenusBarre.ClicDroit("volume", false, null, "Casque " + new string('x', 90)).Find(e => e.Detail != null);
+            Verifier(casque != null && casque.Detail.StartsWith("Casque") && casque.Detail.Length < 60, "menu du son : la sortie en état, coupée si elle est trop longue");
+            Verifier(!MenusBarre.ClicDroit("volume", false).Exists(e => e.Detail != null), "menu du son : aucun état sans sortie");
+            Verifier(!MenusBarre.ClicDroit("volume", false, null, "").Exists(e => e.Detail != null), "menu du son : une sortie sans nom ne laisse pas de marge vide");
             Verifier(MenusBarre.ClicDroit("notification", false) == null, "le panneau des icônes n'a pas de menu propre");
         }
 

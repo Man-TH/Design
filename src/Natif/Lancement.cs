@@ -48,6 +48,7 @@ namespace Design.Natif
         {
             foreach (var d in file.GetConsumingEnumerable())
             {
+                PremierPlan.Transmettre();
                 try { using (Process.Start(d.Key)) { } }
                 catch (Exception e) { Journal.Echouer(d.Value + Langue.T(" impossible", " failed"), e.Message); }
             }

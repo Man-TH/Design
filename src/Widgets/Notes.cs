@@ -20,6 +20,7 @@ namespace Design.Widgets
 
         public override string Cle { get { return "notes"; } }
         public override string Nom { get { return "Notes"; } }
+        public override bool SuitLHeure { get { return true; } }
         public override Format[] Formats { get { return new[] { Format.Moyen, Format.Petit }; } }
         public override Action Ouvrir { get { return OuvrirNotes; } }
 

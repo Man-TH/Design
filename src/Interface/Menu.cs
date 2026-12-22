@@ -1,209 +1,38 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Design.Natif;
 
 namespace Design.Interface
 {
-    public sealed class ElementMenu
+    // Menu déroulant de la barre, du dock, des widgets et de l'île, avec ses sous-menus ouverts au survol. La
+    // marque de la ligne choisie glisse d'une ligne à l'autre.
+    public class Menu : Volet, IAnimee
     {
-        public string Libelle, Raccourci; public Action Action; public bool Trait, Titre, Inactif, Coche;
-        public string Glyphe;                    // pictogramme de Segoe Fluent Icons, dans la colonne d'icônes
-        public ImagePixels Image;                // ou image (icône d'un dossier, d'une application)
-        public List<ElementMenu> SousMenu;       // sous-menu, ouvert au survol (un seul niveau)
-        public bool ACocher;                     // coche à gauche
-
-        public static ElementMenu Ligne(string libelle, string raccourci, Action action)
-        {
-            return new ElementMenu { Libelle = libelle, Raccourci = raccourci, Action = action };
-        }
-        public static ElementMenu Ligne(string libelle, string raccourci, string glyphe, Action action)
-        {
-            return new ElementMenu { Libelle = libelle, Raccourci = raccourci, Glyphe = glyphe, Action = action };
-        }
-        public static ElementMenu Case(string libelle, bool coche, Action action)
-        {
-            return new ElementMenu { Libelle = libelle, Coche = coche, ACocher = true, Action = action };
-        }
-        public static ElementMenu Sous(string libelle, string glyphe, List<ElementMenu> elements)
-        {
-            return new ElementMenu { Libelle = libelle, Glyphe = glyphe, SousMenu = elements, Inactif = elements == null || elements.Count == 0 };
-        }
-        public string ADroite { get { return !string.IsNullOrEmpty(Raccourci) ? Langue.Touches(Raccourci) : null; } }
-        public bool AIcone { get { return Glyphe != null || Image != null || ACocher; } }
-        public static ElementMenu Separation() { return new ElementMenu { Trait = true }; }
-        public static ElementMenu Entete(string libelle) { return new ElementMenu { Libelle = libelle, Titre = true }; }
-    }
-
-    // Menu déroulant de la barre, du dock, des widgets et de l'île. Les lignes vont par groupes ; si une
-    // ligne du groupe a une icône, tout le groupe réserve la colonne. Un seul niveau de sous-menu, ouvert au
-    // survol.
-    public class Menu : Volet
-    {
-        const int MINUTERIE_BASCULE = 7;
-        // Délai avant de changer de sous-menu. La souris peut ainsi le rejoindre en diagonale, en passant sur
-        // d'autres lignes.
+        const int MINUTERIE_BASCULE = 7, WM_CHAR = 0x0102;
+        // Délai avant de changer de sous-menu, quand la souris quitte sa ligne.
         public const int DELAI_BASCULE = 260;
-        const string CHEVRON = "", COCHE = "";
+        const float RAIDEUR = 55f, DUREE_MARQUE = 90f, DUREE_CHALEUR = 130f;
+        const float DUREE_LIGNE = 170f, ECART_LIGNES = 9f, CASCADE_MAX = 90f, RECUL = 8f;
+        const int FLECHE = 20;             // bande « il y a une suite », en haut et en bas d'un menu trop long
+        const float VITESSE = .55f;        // px par ms, la souris posée sur cette bande
+        const string VERS_HAUT = "\uE70E", VERS_BAS = "\uE70D";
+
         List<ElementMenu> elements = new List<ElementMenu>();
-        int selection = -1;
-        readonly bool sous;
+        int selection = -1, sousSouris = -1;
         Menu enfant, parent;
         int enfantDe = -1;                       // ligne dont le sous-menu est ouvert
         bool clavierDansEnfant;
-        List<RectF> lignes = new List<RectF>();
+        List<RectF> lignes = new List<RectF>(), entieres = new List<RectF>();
+        bool[] colonnes = new bool[0];
+
+        // Flèche gauche ou droite que ce menu n'emploie pas : la barre passe au titre voisin.
+        public Action<int> Voisin;
 
         public Menu() : this(false) { }
-        Menu(bool sous) : base(sous ? "Design.SousMenu" : "Design.Menu", !sous) { this.sous = sous; }
+        Menu(bool sous) : base(sous ? "Design.SousMenu" : "Design.Menu", !sous) { }
 
-        // ---------- mesures ----------
-
-        static float HauteurItem { get { return Theme.ItemMargeV * 2 + Pinceau.HauteurLigne(Theme.Menu); } }
-        static float HauteurTrait { get { return 1 + Theme.TraitMargeV * 2; } }
-        static float HauteurTitre { get { return 8 + Pinceau.HauteurLigne(Theme.TitreMenu); } }
-        public static float HauteurElement(ElementMenu e) { return e.Trait ? HauteurTrait : e.Titre ? HauteurTitre : HauteurItem; }
-
-        // Touches d'un raccourci : « Ctrl+Maj+N » → Ctrl, Maj, N (« + » seul reste une touche).
-        public static List<string> Touches(string raccourci)
-        {
-            var l = new List<string>();
-            if (string.IsNullOrEmpty(raccourci)) return l;
-            foreach (var t in raccourci.Split('+')) if (t.Length > 0) l.Add(t);
-            if (raccourci.EndsWith("++", StringComparison.Ordinal)) l.Add("+");
-            return l;
-        }
-
-        // Texte d'une touche : un symbole pour les flèches, le nom pour les autres.
-        public static string Etiquette(string touche)
-        {
-            switch (touche)
-            {
-                case "Gauche": return "\u2190";
-                case "Haut": return "\u2191";
-                case "Droite": return "\u2192";
-                case "Bas": return "\u2193";
-                default: return touche;
-            }
-        }
-
-        static float LargeurTouche(string t) { return Math.Max(Theme.ToucheH, Pinceau.Largeur(Etiquette(t), Theme.ToucheTexte) + Theme.ToucheMargeH * 2); }
-
-        public static float LargeurRaccourci(string raccourci)
-        {
-            var t = Touches(raccourci);
-            float l = 0;
-            for (int i = 0; i < t.Count; i++) l += LargeurTouche(t[i]) + (i > 0 ? Theme.ToucheEcart : 0);
-            return l;
-        }
-
-        // Pour chaque ligne, vrai si sa colonne d'icônes est réservée. Un groupe va d'un trait ou d'un titre
-        // au suivant.
-        public static bool[] Colonnes(List<ElementMenu> l)
-        {
-            var r = new bool[l.Count];
-            int debut = 0;
-            for (int i = 0; i <= l.Count; i++)
-            {
-                if (i < l.Count && !l[i].Trait && !l[i].Titre) continue;
-                bool icone = false;
-                for (int k = debut; k < i; k++) if (l[k].AIcone) icone = true;
-                for (int k = debut; k < i; k++) r[k] = icone;
-                debut = i + 1;
-            }
-            return r;
-        }
-
-        public static float LargeurListe(List<ElementMenu> l, float minimum)
-        {
-            var col = Colonnes(l);
-            float largeur = minimum;
-            for (int i = 0; i < l.Count; i++)
-            {
-                var e = l[i];
-                if (e.Trait) continue;
-                float w = Pinceau.Largeur(e.Libelle, e.Titre ? Theme.TitreMenu : Theme.Menu) + Theme.ItemMargeH * 2 + Theme.MenuMarge * 2;
-                if (col[i]) w += Theme.MenuIcone + Theme.MenuIconeEcart;
-                if (e.ADroite != null) w += Theme.ItemEcart + LargeurRaccourci(e.ADroite);
-                if (e.SousMenu != null) w += Theme.ItemEcart + 10;
-                if (w > largeur) largeur = w;
-            }
-            return largeur;
-        }
-
-        public static float HauteurListe(List<ElementMenu> l)
-        {
-            float h = Theme.MenuMarge * 2;
-            foreach (var e in l) h += HauteurElement(e);
-            return h;
-        }
-
-        // ---------- dessin ----------
-
-        // Peint les lignes ; rend leurs rectangles, vides pour un trait ou un titre.
-        public static List<RectF> Peindre(Pinceau p, RectF cadre, List<ElementMenu> l, int selection, int sousOuvert)
-        {
-            var zones = new List<RectF>();
-            var col = Colonnes(l);
-            float y = cadre.H + Theme.MenuMarge, g = cadre.G + Theme.MenuMarge, d = cadre.D - Theme.MenuMarge;
-            for (int i = 0; i < l.Count; i++)
-            {
-                var e = l[i];
-                float h = HauteurElement(e);
-                var r = new RectF(g, y, d, y + h);
-                zones.Add(e.Trait || e.Titre ? new RectF() : r);
-                if (e.Trait)
-                    p.Remplir(new RectF(g + Theme.TraitMargeH, (float)Math.Round(y + Theme.TraitMargeV), d - Theme.TraitMargeH, (float)Math.Round(y + Theme.TraitMargeV) + 1), Theme.MenuTrait);
-                else if (e.Titre)
-                    // En-tête de section.
-                    p.Ecrire(e.Libelle, new RectF(g + Theme.ItemMargeH, y + 6, d - Theme.ItemMargeH, y + h - 2), Theme.TitreMenu, Theme.Texte2);
-                else
-                {
-                    bool sel = (i == selection || i == sousOuvert) && !e.Inactif;
-                    if (sel)
-                    {
-                        // Ligne choisie : dégradé d'accent, avec un reflet d'un pixel en haut.
-                        p.ArrondiDegrade(r, Theme.ItemRayon, 0, r.H, 0, r.B, new[] { Theme.MenuSelectionHaut, Theme.Accent }, new[] { 0f, 1f });
-                        p.ContourDegrade(r, Theme.ItemRayon, 1, Theme.MenuSelectionReflet, Theme.Accent.Opacite(0));
-                    }
-                    var encre = e.Inactif ? Theme.Texte3 : Theme.Texte;
-                    float x = r.G + Theme.ItemMargeH, cy = (r.H + r.B) / 2;
-                    if (col[i])
-                    {
-                        var icone = new RectF(x, cy - Theme.MenuIcone / 2f, x + Theme.MenuIcone, cy + Theme.MenuIcone / 2f);
-                        if (e.Image != null) p.Image(e.Image, icone, e.Inactif ? .45f : 1f);
-                        else if (e.ACocher) { if (e.Coche) p.Ecrire(COCHE, icone, Theme.MenuGlyphe, sel ? Theme.Texte : Theme.Accent, DirectWrite.ALIGNE_CENTRE, false); }
-                        else if (e.Glyphe != null) p.Ecrire(e.Glyphe, icone, Theme.MenuGlyphe, sel ? Theme.Texte : e.Inactif ? Theme.Texte3 : Theme.Texte2, DirectWrite.ALIGNE_CENTRE, false);
-                        x += Theme.MenuIcone + Theme.MenuIconeEcart;
-                    }
-                    float droite = r.D - Theme.ItemMargeH;
-                    if (e.SousMenu != null)
-                    {
-                        p.Ecrire(CHEVRON, new RectF(droite - 12, r.H, droite + 2, r.B), Theme.MenuChevron, sel ? Theme.Texte : Theme.Texte3, DirectWrite.ALIGNE_CENTRE, false);
-                        droite -= 18;
-                    }
-                    else if (e.ADroite != null) droite = PeindreTouches(p, e.ADroite, droite, cy, sel) - Theme.ItemEcart;
-                    p.Ecrire(Pinceau.Tronquer(e.Libelle, Theme.Menu, droite - x), new RectF(x, r.H + Theme.ItemMargeV, droite, r.B - Theme.ItemMargeV), Theme.Menu, encre);
-                }
-                y += h;
-            }
-            return zones;
-        }
-
-        // Dessine le raccourci en touches, à gauche de « droite ». Rend le bord gauche de la première.
-        static float PeindreTouches(Pinceau p, string raccourci, float droite, float cy, bool sel)
-        {
-            var t = Touches(raccourci);
-            float x = droite;
-            for (int i = t.Count - 1; i >= 0; i--)
-            {
-                float l = LargeurTouche(t[i]);
-                var b = new RectF(x - l, cy - Theme.ToucheH / 2f, x, cy + Theme.ToucheH / 2f);
-                p.RemplirArrondi(b, Theme.ToucheRayon, sel ? Theme.ToucheFondSelection : Theme.ToucheFond);
-                p.ContourDegrade(b, Theme.ToucheRayon, 1, sel ? Theme.ToucheBordSelection : Theme.ToucheBord, Theme.ToucheBord.Opacite(0));
-                p.Ecrire(Etiquette(t[i]), b, Theme.ToucheTexte, sel ? Theme.Texte : Theme.Texte2, DirectWrite.ALIGNE_CENTRE, false);
-                x = b.G - (i > 0 ? Theme.ToucheEcart : 0);
-            }
-            return x;
-        }
+        protected override float EchelleDepart { get { return .93f; } }
 
         // ---------- ouverture ----------
 
@@ -217,56 +46,330 @@ namespace Design.Interface
         public void Ouvrir(List<ElementMenu> liste, int x, int y, int largeurMinimale, Action quandFerme, bool auDessus)
         {
             FermerEnfant();
-            elements = liste; selection = -1;
-            int l = (int)Math.Ceiling(LargeurListe(elements, largeurMinimale)), hauteur = (int)Math.Ceiling(HauteurListe(elements));
-            if (auDessus) y -= hauteur;
+            LibererCalques();
+            if (parent == null) Ancre = new Win32.POINT { X = x + Theme.MenuRayon * 2, Y = y };
+            elements = liste; selection = sousSouris = -1;
+            marque = 0; chaleur = 1; glisseY.Arreter(); glisseH.Arreter(); depuisOuverture = 0; tiree = -1; trace.Clear();
+            total = (int)Math.Ceiling(LignesMenu.HauteurListe(elements)); defile = 0; sens = 0; crans = 0;
             var ecran = Win32.EcranPrincipal();
+            int l = (int)Math.Ceiling(LignesMenu.LargeurListe(elements, largeurMinimale)), hauteur = HauteurVisible(total, ecran.Bottom - ecran.Top - 8);
+            if (auDessus) y = Math.Max(ecran.Top + 4, y - hauteur);
             if (y + hauteur > ecran.Bottom - 4) y = Math.Max(ecran.Top + 4, ecran.Bottom - 4 - hauteur);
+            entieres = new List<RectF>();
+            lignes = LignesMenu.Lignes(new RectF(0, 0, l, total), elements, entieres);
+            colonnes = LignesMenu.Colonnes(elements);
             OuvrirVolet(x, y, l, hauteur, quandFerme);
+            Mouvement.Suivre(this);
+        }
+
+        // ---------- menu plus long que l'écran ----------
+
+        int total;       // hauteur de toutes les lignes
+        float defile;    // lignes passées au-dessus du bord
+        int sens;        // -1 ou 1 : la souris est sur la bande du haut ou du bas
+
+        int HautVue { get { return defile > 0 ? FLECHE : 0; } }
+        int BasVue { get { return defile < total - Hauteur ? Hauteur - FLECHE : Hauteur; } }
+
+        // Le menu entier s'il tient, sinon toute la place.
+        public static int HauteurVisible(int total, int place) { return Math.Min(total, Math.Max(place, FLECHE * 4)); }
+
+        // Défilement qui montre la ligne r en entier, hors des deux bandes, en bougeant le moins possible.
+        public static float Devoiler(float defile, RectF r, int hauteur, int total)
+        {
+            if (r.H - FLECHE < defile) defile = r.H - FLECHE;
+            else if (r.B + FLECHE > defile + hauteur) defile = r.B + FLECHE - hauteur;
+            // Près d'un bout, on y va : la bande n'y cacherait qu'une marge.
+            if (defile < FLECHE) defile = 0; else if (defile > total - hauteur - FLECHE) defile = total - hauteur;
+            return Math.Max(0, Math.Min(total - hauteur, defile));
+        }
+
+        // Rend faux une fois au bout. Une autre ligne passe sous la souris immobile : Windows ne le dira pas.
+        bool Defiler(float vers)
+        {
+            vers = Math.Max(0, Math.Min(total - Hauteur, vers));
+            if (vers == defile) return false;
+            defile = vers;
+            FermerEnfant();
+            Win32.POINT c; Win32.GetCursorPos(out c);
+            if (c.X >= X && c.X < X + Largeur && c.Y >= Y && c.Y < Y + Hauteur) Win32.PostMessage(Hwnd, Win32.WM_MOUSEMOVE, IntPtr.Zero, new IntPtr((c.Y - Y) << 16 | (c.X - X)));
+            Redessiner();
+            return true;
+        }
+
+        void Page(int vers) { Defiler(defile + vers * (Hauteur - FLECHE * 3)); }
+
+        // ---------- mouvement ----------
+
+        Rattrapage glisseY, glisseH;     // écart de la marque à sa ligne
+        float marque;                    // 0 à 1 : la marque paraît et s'efface
+        float chaleur = 1;               // 1 : accent ; 0 : gris, le sous-menu a la main
+        RectF derniere;                  // ligne marquée en dernier, où la marque s'efface
+        bool derniereDanger;
+        float depuisOuverture;
+
+        bool EnfantActif { get { return enfant != null && enfant.Ouvert && enfant.selection >= 0 && selection == enfantDe; } }
+
+        void Choix(int i)
+        {
+            if (i == selection) return;
+            if (i >= 0)
+            {
+                var r = lignes[i];
+                if (marque > 0) { glisseY.Decaler(derniere.H - r.H); glisseH.Decaler(derniere.B - derniere.H - (r.B - r.H)); }
+                else { glisseY.Arreter(); glisseH.Arreter(); chaleur = 1; }
+                derniere = r; derniereDanger = elements[i].Danger;
+            }
+            selection = i;
+            if (Ouvert) Mouvement.Suivre(this);
+        }
+
+        static float Vers(float v, float cible, float pas) { return v < cible ? Math.Min(cible, v + pas) : Math.Max(cible, v - pas); }
+
+        public bool Avancer(float ms)
+        {
+            if (!Ouvert) return false;
+            depuisOuverture += ms;
+            bool encore = glisseY.Avancer(ms, RAIDEUR) | glisseH.Avancer(ms, RAIDEUR);
+            float m = selection >= 0 ? 1 : 0, c = EnfantActif ? 0 : 1;
+            marque = Vers(marque, m, ms / DUREE_MARQUE);
+            chaleur = Vers(chaleur, c, ms / DUREE_CHALEUR);
+            encore |= marque != m || chaleur != c || depuisOuverture < DUREE_LIGNE + CASCADE_MAX;
+            // Sans animations, un seul pas : une page.
+            if (sens != 0 && Defiler(defile + sens * Math.Min(ms * VITESSE, Hauteur - FLECHE * 3))) return true;
+            Redessiner();
+            return encore;
+        }
+
+        // Les lignes arrivent l'une après l'autre, vite : part de 0 à 1 de la ligne i.
+        public static float Cascade(float depuis, int i, int nombre)
+        {
+            float ecart = Math.Min(ECART_LIGNES, CASCADE_MAX / Math.Max(1, nombre));
+            return Mouvement.Entree((depuis - i * ecart) / DUREE_LIGNE);
+        }
+
+        // ---------- dessin ----------
+
+        // Lignes peintes une fois par ouverture, en encre ordinaire et en encre pour la marque. Une image n'est plus
+        // qu'une pose de ces deux calques.
+        Calque encre, encreChoisie;
+        string calquesSigne;
+        List<KeyValuePair<RectF, string>> textes;
+
+        void LibererCalques() { Calque.Liberer(ref encre); Calque.Liberer(ref encreChoisie); calquesSigne = null; textes = null; }
+
+        bool PreparerCalques(Pinceau p)
+        {
+            int l = p.Toile.Largeur, h = total;
+            var a = Theme.Accent;
+            string signe = l + "|" + h + "|" + a.R + "," + a.G + "," + a.B + "|" + (p.Textes != null);
+            if (encre != null && signe == calquesSigne) return true;
+            Calque.Ajuster(ref encre, l, h); Calque.Ajuster(ref encreChoisie, l, h);
+            if (encre == null || encreChoisie == null) { LibererCalques(); return false; }
+            textes = p.Textes == null ? null : new List<KeyValuePair<RectF, string>>();
+            Peindre(encre, false, textes); Peindre(encreChoisie, true, null);
+            calquesSigne = signe;
+            return true;
+        }
+
+        void Peindre(Calque c, bool sel, List<KeyValuePair<RectF, string>> notes)
+        {
+            c.Toile.Effacer();
+            var q = new Pinceau(c.Toile) { Textes = notes };
+            for (int i = 0; i < elements.Count; i++) LignesMenu.PeindreLigne(q, entieres[i], elements[i], colonnes[i], sel);
         }
 
         protected override void DessinerContenu(Pinceau p)
         {
-            lignes = Peindre(p, Cadre, elements, selection, enfant != null && enfant.Ouvert ? enfantDe : -1);
+            if (entieres.Count != elements.Count) return;
+            bool enfantOuvert = enfant != null && enfant.Ouvert;
+            // « q » dessine entre les deux bandes ; « dy » amène les lignes à leur place.
+            int hautVue = HautVue, basVue = BasVue, dy = -(int)Math.Round(defile) - hautVue;
+            var q = total <= Hauteur ? p : new Pinceau(p.Toile.Fenetre(0, hautVue, Largeur, basVue - hautVue), p, 0, hautVue);
+            if (!PreparerCalques(p)) LignesMenu.Peindre(q, new RectF(0, dy, Largeur, total + dy), elements, selection, enfantOuvert ? enfantDe : -1);
+            else
+            {
+                // Ligne du sous-menu ouvert, quand la marque est ailleurs.
+                if (enfantOuvert && enfantDe >= 0 && selection != enfantDe) LignesMenu.PeindreChoix(q, Decalee(entieres[enfantDe], dy), false, 1, 0);
+                float mh = derniere.H + glisseY.Ecart, mb = mh + derniere.B - derniere.H + glisseH.Ecart;
+                if (marque > 0) LignesMenu.PeindreChoix(q, Decalee(new RectF(derniere.G, mh, derniere.D, mb), dy), derniereDanger, marque, chaleur);
+                int haut = marque > .5f ? (int)Math.Round(mh) : 0, bas = marque > .5f ? (int)Math.Round(mb) : 0;
+                for (int i = 0; i < elements.Count; i++)
+                {
+                    float part = Cascade(depuisOuverture, i, elements.Count);
+                    int y0 = (int)Math.Floor(entieres[i].H), y1 = (int)Math.Floor(entieres[i].B), dx = -(int)Math.Round((1 - part) * RECUL);
+                    // Sous la marque, l'encre change : la coupe suit son bord.
+                    int c0 = Math.Max(y0, Math.Min(y1, haut)), c1 = Math.Max(c0, Math.Min(y1, bas));
+                    q.Toile.Superposer(encre.Toile, y0, c0, dx, part, dy);
+                    q.Toile.Superposer(encreChoisie.Toile, c0, c1, dx, part, dy);
+                    q.Toile.Superposer(encre.Toile, c1, y1, dx, part, dy);
+                    if (elements[i].Reglette != null) LignesMenu.PeindreReglette(q, Decalee(entieres[i], dy), elements[i], colonnes[i], part);
+                }
+                if (p.Textes != null && textes != null) foreach (var t in textes) p.Textes.Add(new KeyValuePair<RectF, string>(Decalee(t.Key, dy + hautVue), t.Value));
+            }
+            if (hautVue > 0) Bande(p, "haut", new RectF(0, 0, Largeur, hautVue), VERS_HAUT, -1);
+            if (basVue < Hauteur) Bande(p, "bas", new RectF(0, basVue, Largeur, Hauteur), VERS_BAS, 1);
             for (int i = 0; i < elements.Count; i++)
             {
-                var e = elements[i];
-                if (e.Trait || e.Titre || e.Inactif) continue;
+                if (!elements[i].Choisissable) continue;
                 int index = i;
-                DeclarerZone("m" + i, lignes[i], delegate { Choisir(index); }, null);
+                var r = Decalee(lignes[i], dy + hautVue);
+                r = new RectF(r.G, Math.Max(r.H, hautVue), r.D, Math.Min(r.B, basVue));
+                if (r.B > r.H) DeclarerZone("m" + i, r, delegate { Choisir(index); }, null);
             }
+        }
+
+        static RectF Decalee(RectF r, float dy) { return new RectF(r.G, r.H + dy, r.D, r.B + dy); }
+
+        void Bande(Pinceau p, string cle, RectF r, string glyphe, int vers)
+        {
+            p.Ecrire(glyphe, r, Theme.MenuChevron, EstSurvolee(cle) ? Theme.Texte : Theme.Texte2, DirectWrite.ALIGNE_CENTRE, false);
+            DeclarerZone(cle, r, delegate { Page(vers); }, null);
+        }
+
+        // ---------- souris ----------
+
+        struct Passage { public double Quand; public Win32.POINT Ou; }
+        readonly Queue<Passage> trace = new Queue<Passage>();   // où était la souris, sur MEMOIRE ms
+        const double MEMOIRE = 140, ARRET = 90;
+        const int TOLERANCE = 12;
+        double dernierMouvement;
+
+        void NoterSouris()
+        {
+            Win32.POINT c; Win32.GetCursorPos(out c);
+            double t = Chrono.Ms;
+            dernierMouvement = t;
+            trace.Enqueue(new Passage { Quand = t, Ou = c });
+            while (trace.Count > 1 && t - trace.Peek().Quand > MEMOIRE) trace.Dequeue();
+        }
+
+        // Vrai si la souris, partie d'« avant », avance vers le sous-menu : elle est dans le triangle que forment ce
+        // point et le bord du sous-menu. Les lignes traversées en chemin ne doivent rien changer.
+        public static bool VersSousMenu(Win32.POINT avant, Win32.POINT ici, Win32.RECT sousMenu)
+        {
+            bool aDroite = sousMenu.Left >= avant.X;
+            if (!aDroite && sousMenu.Right > avant.X) return false;
+            double bord = aDroite ? sousMenu.Left : sousMenu.Right, chemin = bord - avant.X, fait = ici.X - avant.X;
+            if (chemin == 0 || fait == 0 || Math.Sign(fait) != Math.Sign(chemin)) return false;
+            double part = Math.Min(1, fait / chemin);
+            double haut = avant.Y + (sousMenu.Top - TOLERANCE - avant.Y) * part, bas = avant.Y + (sousMenu.Bottom + TOLERANCE - avant.Y) * part;
+            return ici.Y >= haut && ici.Y <= bas;
+        }
+
+        bool EnChemin()
+        {
+            if (trace.Count < 2 || enfant == null || Chrono.Ms - dernierMouvement > ARRET) return false;
+            Win32.POINT c; Win32.GetCursorPos(out c);
+            return VersSousMenu(trace.Peek().Ou, c, new Win32.RECT(enfant.X, enfant.Y, enfant.X + enfant.Largeur, enfant.Y + enfant.Hauteur));
         }
 
         protected override void SurvolChange(string cle)
         {
-            selection = cle != null && cle.StartsWith("m") ? int.Parse(cle.Substring(1)) : -1;
-            if (parent != null && selection >= 0) parent.EnfantSurvole();
-            if (sous) return;
+            sousSouris = cle != null && cle.StartsWith("m") ? int.Parse(cle.Substring(1)) : -1;
+            sens = cle == "haut" ? -1 : cle == "bas" ? 1 : 0;
+            if (sens != 0) Mouvement.Suivre(this);
+            if (parent != null && sousSouris >= 0) parent.EnfantSurvole();
             clavierDansEnfant = false;
-            if (selection >= 0 && elements[selection].SousMenu != null) { Desarmer(); OuvrirEnfant(selection); }
-            else if (enfant != null && enfant.Ouvert && selection != enfantDe && selection >= 0) Armer();
+            if (enfant != null && enfant.Ouvert && sousSouris != enfantDe && EnChemin()) { Armer(); return; }
+            Viser(sousSouris);
         }
 
-        // Le sous-menu ne se referme qu'après le délai, et seulement si la souris ne l'a pas rejoint.
+        void Viser(int i)
+        {
+            Choix(i);
+            if (i >= 0 && elements[i].SousMenu != null) { Desarmer(); OuvrirEnfant(i); }
+            else if (enfant != null && enfant.Ouvert && i != enfantDe && i >= 0) Armer();
+        }
+
         internal override string NomLu { get { return "Menu"; } }
         internal override int RoleLu { get { return SurfaceLue.MENU; } }
         protected override string CleVisee { get { return selection < 0 ? null : "m" + selection; } }
-        protected override int EtatDeZone(string cle) { int i; return int.TryParse(cle.Substring(1), out i) && i < elements.Count && elements[i].ACocher && elements[i].Coche ? SurfaceLue.COCHE : 0; }
+        protected override int EtatDeZone(string cle) { var e = De(cle); return e != null && e.ACocher && e.Coche ? SurfaceLue.COCHE : 0; }
+        protected override string NomDeZone(string cle)
+        {
+            if (cle == "haut") return Langue.T("Lignes précédentes", "Previous items");
+            if (cle == "bas") return Langue.T("Lignes suivantes", "More items");
+            var e = De(cle);
+            return e == null || e.Reglette == null ? null : (e.Libelle ?? "") + (e.Reglette.Dire == null ? "" : " " + e.Reglette.Dire(e.Reglette.Lire()));
+        }
+
+        ElementMenu De(string cle) { int i; return int.TryParse(cle.Substring(1), out i) && i < elements.Count ? elements[i] : null; }
 
         void Armer() { Win32.SetTimer(Hwnd, new IntPtr(MINUTERIE_BASCULE), DELAI_BASCULE, IntPtr.Zero); }
         void Desarmer() { Win32.KillTimer(Hwnd, new IntPtr(MINUTERIE_BASCULE)); }
-        void EnfantSurvole() { Desarmer(); if (selection != enfantDe) { selection = enfantDe; Redessiner(); } }
+        void EnfantSurvole() { Desarmer(); if (selection != enfantDe) { Choix(enfantDe); Redessiner(); } else if (chaleur > 0) Mouvement.Suivre(this); if (parent != null) parent.EnfantSurvole(); }
+
+        // La souris s'est arrêtée, ou s'est détournée du sous-menu : la ligne sous elle prend la suite.
+        void Basculer()
+        {
+            Desarmer();
+            if (EnChemin()) { Armer(); return; }
+            if (sousSouris < 0 || sousSouris == enfantDe) return;
+            FermerEnfant();
+            Viser(sousSouris);
+            Redessiner();
+        }
 
         protected override IntPtr Message(int msg, IntPtr w, IntPtr l, ref bool traite)
         {
-            if (msg == Win32.WM_TIMER && (int)w == MINUTERIE_BASCULE)
+            if (msg == Win32.WM_TIMER && (int)w == MINUTERIE_BASCULE) { Basculer(); traite = true; return IntPtr.Zero; }
+            if (msg == Win32.WM_MOUSEMOVE)
             {
-                Desarmer(); traite = true;
-                if (selection >= 0 && selection != enfantDe) { FermerEnfant(); Redessiner(); }
+                NoterSouris();
+                if (tiree >= 0) { Tirer(Win32.BasMot(l)); traite = true; }
                 return IntPtr.Zero;
             }
+            if (msg == Win32.WM_LBUTTONDOWN)
+            {
+                int yl = Win32.HautMot(l);
+                int i = yl < HautVue || yl >= BasVue ? -1 : lignes.FindIndex(r => yl + defile >= r.H && yl + defile < r.B);
+                if (i < 0 || elements[i].Reglette == null) return IntPtr.Zero;
+                if (DoubleAppui(X + Win32.BasMot(l), Y + Win32.HautMot(l)) && elements[i].Reglette.Origine.HasValue)
+                {
+                    Regler(elements[i], elements[i].Reglette.Origine.Value);
+                    traite = true;
+                    return IntPtr.Zero;
+                }
+                tiree = i;
+                Win32.SetCapture(Hwnd);
+                Tirer(Win32.BasMot(l));
+                traite = true;
+            }
+            else if (msg == Win32.WM_LBUTTONUP && tiree >= 0) { tiree = -1; Win32.ReleaseCapture(); traite = true; }
+            else if (msg == Win32.WM_CAPTURECHANGED) tiree = -1;
+            else if (msg == WM_CHAR) { Lettre((char)(long)w); traite = true; }
             return IntPtr.Zero;
         }
+
+        // ---------- curseurs ----------
+
+        int tiree = -1;   // ligne dont on tire le curseur
+
+        void Tirer(int x)
+        {
+            var e = elements[tiree];
+            Regler(e, LignesMenu.ValeurEn(LignesMenu.Piste(entieres[tiree], e, colonnes[tiree]), x));
+        }
+
+        void Regler(ElementMenu e, float v)
+        {
+            e.Reglette.Ecrire(Math.Max(0, Math.Min(1, v)));
+            Redessiner();
+        }
+
+        int crans;
+        protected override void Molette(string cle, int delta)
+        {
+            var e = cle == null ? null : De(cle);
+            int n = Crans(ref crans, delta);
+            if (n == 0) return;
+            // Le curseur prend la molette, sauf si le menu défile : elle ne doit pas changer le volume en passant dessus.
+            if (total > Hauteur) Defiler(defile - n * 3 * LignesMenu.HauteurItem);
+            else if (e != null && e.Reglette != null) Regler(e, e.Reglette.Lire() + n * e.Reglette.Pas);
+        }
+
+        // ---------- sous-menu ----------
 
         void OuvrirEnfant(int i)
         {
@@ -276,10 +379,12 @@ namespace Design.Interface
             if (enfant == null) enfant = new Menu(true) { parent = this };
             enfantDe = i;
             var ligne = lignes[i];
-            int l = (int)Math.Ceiling(LargeurListe(e.SousMenu, Theme.SousMenuLargeurMin));
+            int l = (int)Math.Ceiling(LignesMenu.LargeurListe(e.SousMenu, Theme.SousMenuLargeurMin));
             int x = X + Largeur - Theme.SousMenuChevauchement;
-            if (x + l > Win32.EcranPrincipal().Right - 4) x = X - l + Theme.SousMenuChevauchement;
-            enfant.Ouvrir(e.SousMenu, x, Y + (int)Math.Round(ligne.H) - Theme.MenuMarge, l, null);
+            bool aGauche = x + l > Win32.EcranPrincipal().Right - 4;
+            if (aGauche) x = X - l + Theme.SousMenuChevauchement;
+            enfant.Ancre = new Win32.POINT { X = aGauche ? x + l : x, Y = Y + (int)Math.Round((ligne.H + ligne.B) / 2 - defile) };
+            enfant.Ouvrir(e.SousMenu, x, Y + (int)Math.Round(ligne.H - defile) - Theme.MenuMarge, l, null);
             Redessiner();
         }
 
@@ -288,20 +393,24 @@ namespace Design.Interface
             Desarmer();
             if (enfant != null && enfant.Ouvert) enfant.Fermer();
             enfantDe = -1; clavierDansEnfant = false;
+            if (Ouvert && chaleur < 1) Mouvement.Suivre(this);
         }
 
-        protected override void AvantFermeture() { FermerEnfant(); }
+        protected override void AvantFermeture() { FermerEnfant(); Mouvement.Oublier(this); LibererCalques(); }
 
         void Choisir(int i)
         {
-            if (i < 0 || i >= elements.Count || elements[i].Inactif) return;
+            if (i < 0 || i >= elements.Count || !elements[i].Choisissable) return;
             if (elements[i].SousMenu != null) { OuvrirEnfant(i); return; }
             if (elements[i].Action == null) return;
             var a = elements[i].Action;
-            var racine = parent ?? this;
+            var racine = this;
+            while (racine.parent != null) racine = racine.parent;
             racine.Fermer();
             a();
         }
+
+        // ---------- clavier ----------
 
         protected override void Touche(int vk)
         {
@@ -309,7 +418,7 @@ namespace Design.Interface
             if (!Ouvert) return;    // menu déjà refermé : il n'agit plus
             if (clavierDansEnfant && enfant != null && enfant.Ouvert)
             {
-                if (vk == GAUCHE || vk == ECHAP) { FermerEnfant(); Redessiner(); return; }
+                if ((vk == GAUCHE || vk == ECHAP) && !enfant.clavierDansEnfant && !enfant.SurReglette) { FermerEnfant(); Redessiner(); return; }
                 enfant.Touche(vk);
                 return;
             }
@@ -318,14 +427,47 @@ namespace Design.Interface
             if ((vk == DROITE || valider) && selection >= 0 && elements[selection].SousMenu != null)
             {
                 OuvrirEnfant(selection);
-                if (enfant != null && enfant.Ouvert) { clavierDansEnfant = true; enfant.selection = Suivant(enfant.elements, -1, 1); enfant.Redessiner(); }
+                if (enfant != null && enfant.Ouvert) { clavierDansEnfant = true; enfant.Choix(Suivant(enfant.elements, -1, 1)); enfant.Redessiner(); Mouvement.Suivre(this); }
                 return;
             }
+            if ((vk == GAUCHE || vk == DROITE) && SurReglette) { var r = elements[selection]; Regler(r, r.Reglette.Lire() + (vk == DROITE ? 1 : -1) * r.Reglette.Pas); return; }
+            if (vk == GAUCHE || vk == DROITE) { if (parent == null && Voisin != null) Voisin(vk == DROITE ? 1 : -1); return; }
             if (valider) { Choisir(selection); return; }
             bool debut = vk == 0x24, fin = vk == 0x23;
             if (vk != HAUT && vk != BAS && !debut && !fin) return;
-            int i = Suivant(elements, debut || fin ? -1 : selection, vk == BAS || debut ? 1 : -1);
-            if (i >= 0) { selection = i; if (enfant != null && enfant.Ouvert && i != enfantDe) FermerEnfant(); Redessiner(); }
+            Atteindre(Suivant(elements, debut || fin ? -1 : selection, vk == BAS || debut ? 1 : -1));
+        }
+
+        bool SurReglette { get { return selection >= 0 && elements[selection].Reglette != null; } }
+
+        // Choisit la ligne au clavier ; un sous-menu ouvert ailleurs se referme.
+        void Atteindre(int i)
+        {
+            if (i < 0) return;
+            Choix(i);
+            if (enfant != null && enfant.Ouvert && i != enfantDe) FermerEnfant();
+            if (total > Hauteur) defile = Devoiler(defile, entieres[i], Hauteur, total);
+            Redessiner();
+        }
+
+        public void ChoisirPremiere() { Atteindre(Suivant(elements, -1, 1)); }
+
+        void Lettre(char c)
+        {
+            if (clavierDansEnfant && enfant != null && enfant.Ouvert) { enfant.Lettre(c); return; }
+            if (c > ' ') Atteindre(ParLettre(elements, selection, c));
+        }
+
+        // Ligne suivante qui commence par cette lettre, sans tenir compte de la casse ni des accents ; -1 sinon.
+        public static int ParLettre(List<ElementMenu> elements, int selection, char c)
+        {
+            for (int k = 1; k <= elements.Count; k++)
+            {
+                int i = (Math.Max(-1, selection) + k) % elements.Count;
+                var e = elements[i];
+                if (e.Choisissable && !string.IsNullOrEmpty(e.Libelle) && CultureInfo.InvariantCulture.CompareInfo.IsPrefix(e.Libelle, c.ToString(), CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace)) return i;
+            }
+            return -1;
         }
 
         // Ligne suivante (pas = 1) ou précédente (pas = -1), en boucle ; -1 si aucune ne se choisit.
@@ -336,12 +478,11 @@ namespace Design.Interface
             for (int k = 0; k < n; k++)
             {
                 i = ((i + pas) % n + n) % n;
-                var e = elements[i];
-                if (!e.Trait && !e.Titre && !e.Inactif) return i;
+                if (elements[i].Choisissable) return i;
             }
             return -1;
         }
 
-        public override void Dispose() { if (enfant != null) enfant.Dispose(); base.Dispose(); }
+        public override void Dispose() { if (enfant != null) enfant.Dispose(); Mouvement.Oublier(this); LibererCalques(); base.Dispose(); }
     }
 }

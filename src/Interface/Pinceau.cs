@@ -169,6 +169,15 @@ namespace Design.Interface
         // part qui tombe dans le pixel de destination.
         public void Image(ImagePixels img, RectF r, float opacite) { Image(img, r, opacite, 0f); }
 
+        // Icône carrée en mouvement : place et taille exactes, sans arrondi au pixel.
+        public void ImageAuPoint(ImagePixels img, RectF r, float assombri)
+        {
+            if (img == null) return;
+            if (img.Largeur != img.Hauteur) { Image(img, r, 1f, assombri); return; }
+            var palier = img.Palier(Math.Max(r.D - r.G, r.B - r.H));
+            toile.PoserAuPoint(palier.Bordee(), palier.Largeur, r, (uint)Math.Round(256 * (1f - Math.Max(0f, Math.Min(1f, assombri)))));
+        }
+
         // assombri : part de noir, de 0 à 1. 0,5 donne l'icône pressée du Dock.
         public void Image(ImagePixels img, RectF r, float opacite, float assombri)
         {

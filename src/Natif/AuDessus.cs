@@ -58,7 +58,13 @@ namespace Design.Natif
             return l;
         }
 
+        // Appelable depuis n'importe quel fil.
         public static int Ranger(List<IntPtr> fenetres, IntPtr active)
+        {
+            lock (refusees) return RangerSous(fenetres, active);
+        }
+
+        static int RangerSous(List<IntPtr> fenetres, IntPtr active)
         {
             int pidActif; Win32.GetWindowThreadProcessId(active, out pidActif);
             int n = 0;
@@ -87,7 +93,7 @@ namespace Design.Natif
 
         static long Style(IntPtr h) { return (long)Win32.GetWindowLongPtr(h, Win32.GWL_EXSTYLE); }
 
-        static string Nom(int pid)
+        internal static string Nom(int pid)
         {
             string c = Win32.CheminProcessus(pid);
             return string.IsNullOrEmpty(c) ? "processus " + pid : Path.GetFileName(c);

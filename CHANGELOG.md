@@ -2,6 +2,31 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## 1.2.0 (2026-12-22)
+
+- Win+T goes to the dock and Win+B to the bar; both can be used entirely from the keyboard.
+- Dock magnification follows the pointer on every frame, and moving across the dock is smoother.
+- Double-click the dock to return to its original size, and again to get yours back. The dock, system and widget menus can reset
+  their settings, then restore yours.
+- Menus slide, open submenus more forgivingly and scroll when they are taller than the screen. They show the current state: Wi-Fi
+  signal, sound output, size of a widget, number of items in the Recycle Bin.
+- Labels in the bar give the state and shortcut of each icon. A short bar in the dock marks the app in front.
+- A window you pick in the dock comes to the front even when Windows refuses the first request.
+- Every choice is remembered, including "Reopen apps" in the shutdown box, the tab of the Files widget and the dock magnification.
+- The dock shrinks to fit the screen when many apps are open.
+- Slow answers from File Explorer or an app no longer hold up the dock, the menus or the widgets. An icon Windows fails to give is
+  asked for again.
+- `mutants.ps1` writes far less to disk and takes `-Fichiers` to try only some files.
+
+*Win+T mène au dock et Win+B à la barre, qui s'utilisent entièrement au clavier. L'agrandissement du dock suit la souris à chaque
+image. Un double-clic sur le dock rend sa taille d'origine, un second vous rend la vôtre ; les menus du dock, du système et des
+widgets remettent leurs réglages à l'origine, puis vous rendent les vôtres. Les menus glissent, défilent quand ils dépassent l'écran
+et montrent l'état en cours : signal Wi-Fi, sortie audio, taille d'un widget, contenu de la Corbeille. Les étiquettes de la barre
+donnent l'état et le raccourci de chaque icône, et une barrette marque dans le dock l'application de devant. Une fenêtre choisie dans
+le dock passe devant même quand Windows refuse la première demande. Tous les choix sont retenus. Le dock rétrécit pour tenir dans
+l'écran. Une réponse lente de l'Explorateur ou d'une application ne retient plus le dock, les menus ni les widgets. Le banc de mutants
+écrit beaucoup moins sur le disque.*
+
 ## 1.1.0 (2026-12-21)
 
 - Alt+Space opens the launcher from any app. It now finds open windows, runs commands, does sums and conversions, and puts the apps

@@ -27,7 +27,7 @@ namespace Design.Barre
             zone.Nettoyer();
             Journal.Info("Notifications : " + Visibles() + " icône(s) visible(s) sur " + zone.Icones.Count);
             ancreDroite = droite; ancreHaut = haut; fermeture = quandFerme;
-            bulle = "";
+            bulle = ""; visee = -1;
             Disposer();
         }
 
@@ -57,7 +57,50 @@ namespace Design.Barre
 
         int Visibles() { int n = 0; foreach (var i in zone.Icones) if (!i.Cachee) n++; return n; }
 
-        protected override void Touche(int vk) { if (vk == 0x1B) Fermer(); }
+        // ---------- clavier ----------
+
+        int visee = -1;   // icône choisie au clavier, -1 sans clavier
+
+        protected override string CleVisee { get { return visee < 0 ? null : "i" + visee; } }
+
+        protected override void Touche(int vk)
+        {
+            const int ENTREE = 0x0D, ECHAP = 0x1B, ESPACE = 0x20, MENU = 0x5D;
+            if (vk == ECHAP) { Fermer(); return; }
+            var icone = Icone(visee);
+            if (icone != null && (vk == ENTREE || vk == ESPACE || vk == MENU))
+            {
+                Transmettre(icone, vk == MENU, X + (int)(Cadre.G + MARGE) + visee % PAR_LIGNE * CELLULE + CELLULE / 2, Y + (int)(Cadre.H + MARGE) + visee / PAR_LIGNE * CELLULE + CELLULE / 2);
+                return;
+            }
+            int n = Voisine(visee, vk, Win32.GetKeyState(0x10) < 0, Visibles());
+            if (n == visee) return;
+            visee = n;
+            icone = Icone(visee);
+            bulle = icone == null ? "" : icone.Bulle;
+            Redessiner();
+        }
+
+        // Icône visible de ce rang, ou null.
+        IconeNotification Icone(int rang)
+        {
+            foreach (var i in zone.Icones) if (!i.Cachee && rang-- == 0) return i;
+            return null;
+        }
+
+        // Rang visé après une touche, sur une grille de PAR_LIGNE colonnes. La première touche vise la première icône.
+        public static int Voisine(int rang, int vk, bool maj, int nombre)
+        {
+            const int TAB = 0x09, FIN = 0x23, DEBUT = 0x24, GAUCHE = 0x25, HAUT = 0x26, DROITE = 0x27, BAS = 0x28;
+            bool connue = vk == TAB || (vk >= FIN && vk <= BAS);
+            if (nombre == 0) return -1;
+            if (!connue) return Math.Min(rang, nombre - 1);
+            if (vk == FIN) return nombre - 1;
+            if (rang < 0 || vk == DEBUT) return 0;
+            if (vk == TAB) return (rang + (maj ? nombre - 1 : 1)) % nombre;
+            int vise = rang + (vk == GAUCHE ? -1 : vk == DROITE ? 1 : vk == HAUT ? -PAR_LIGNE : PAR_LIGNE);
+            return vise < 0 || vise >= nombre ? rang : vise;
+        }
 
         // ---------- menu d'une application ouvert par un clic droit ----------
 
@@ -129,6 +172,7 @@ namespace Design.Barre
         {
             bulle = "";
             if (cle == null) return;
+            visee = -1;
             int k = int.Parse(cle.Substring(1)), v = 0;
             foreach (var i in zone.Icones) { if (i.Cachee) continue; if (v++ == k) { bulle = i.Bulle; break; } }
         }
@@ -143,6 +187,7 @@ namespace Design.Barre
                 var c = new RectF(x, y, x + CELLULE, y + CELLULE);
                 string cle = "i" + k;
                 if (EstSurvolee(cle)) p.RemplirArrondi(c, Theme.ItemRayon, Theme.Survol);
+                if (k == visee) p.ContourArrondi(c, Theme.ItemRayon, Theme.Accent, 2);
                 float o = (CELLULE - ICONE) / 2f;
                 p.Image(i.Image, new RectF(x + o, y + o, x + o + ICONE, y + o + ICONE), 1f);
                 var icone = i;

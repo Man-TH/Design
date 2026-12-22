@@ -26,12 +26,17 @@ namespace Design.Interface
             return new Toile((IntPtr)(pixels + ((long)y * pas + x) * 4), l, h, pas);
         }
 
+        // Ligne par ligne : la toile peut n'être qu'une vue décalée dans une image plus grande, dont la fin serait
+        // dépassée en effaçant d'un seul bloc.
         public void Effacer()
         {
-            long n = (long)pas * Hauteur / 2;   // deux pixels de 4 octets par mot de 8
-            ulong* p = (ulong*)pixels;
-            for (long i = 0; i < n; i++) p[i] = 0;
-            if (((long)pas * Hauteur & 1) != 0) ((uint*)pixels)[(long)pas * Hauteur - 1] = 0;
+            for (int y = 0; y < Hauteur; y++)
+            {
+                uint* p = (uint*)(pixels + (long)y * pas * 4);
+                int x = 0;
+                for (; x + 1 < Largeur; x += 2) *(ulong*)(p + x) = 0;
+                if (x < Largeur) p[x] = 0;
+            }
         }
 
         // Recopie « source », large de 2 × bord + 1, à la largeur de cette toile : les bords tels quels, la
@@ -47,6 +52,121 @@ namespace Design.Interface
                 for (int x = bord; x < droite; x++) d[x] = m;
                 for (int x = Math.Max(bord, droite); x < Largeur; x++) d[x] = s[x - droite + bord + 1];
             }
+        }
+
+        // Recopie une toile de même taille.
+        public void Copier(Toile source)
+        {
+            int l = Math.Min(Largeur, source.Largeur) * 4, h = Math.Min(Hauteur, source.Hauteur);
+            for (int y = 0; y < h; y++) Buffer.MemoryCopy(source.pixels + (long)y * source.pas * 4, pixels + (long)y * pas * 4, l, l);
+        }
+
+        // Image de « source » à l'échelle e (moins de 1) autour du point (px, py), lissée. Ce qui reste autour est
+        // vide. Sur un seul fil : à chaque image, réveiller les autres coûte plus que le calcul.
+        public void Reduire(Toile source, float e, float px, float py)
+        {
+            int l = Largeur, sl = source.Largeur, sh = source.Hauteur;
+            var colonnes = new int[l]; var parts = new uint[l];
+            int debut = l, fin = 0;   // colonnes dont les deux voisins sont dans la source
+            for (int x = 0; x < l; x++)
+            {
+                float s = px + (x + .5f - px) / e - .5f;
+                int c = (int)Math.Floor(s);
+                if (c < 0 || c + 1 >= sl) continue;
+                colonnes[x] = c; parts[x] = (uint)((s - c) * 256);
+                debut = Math.Min(debut, x); fin = x + 1;
+            }
+            fixed (int* col = colonnes) fixed (uint* part = parts)
+                for (int y = 0; y < Hauteur; y++)
+                {
+                    uint* d = (uint*)(pixels + (long)y * pas * 4);
+                    float s = py + (y + .5f - py) / e - .5f;
+                    int y0 = (int)Math.Floor(s);
+                    if (y0 < 0 || y0 + 1 >= sh || debut >= fin) { for (int x = 0; x < l; x++) d[x] = 0; continue; }
+                    uint ty = (uint)((s - y0) * 256);
+                    uint* a = (uint*)(source.pixels + (long)y0 * source.pas * 4), b = (uint*)(source.pixels + (long)(y0 + 1) * source.pas * 4);
+                    for (int x = 0; x < debut; x++) d[x] = 0;
+                    for (int x = debut; x < fin; x++)
+                    {
+                        int c = col[x];
+                        uint p = a[c];
+                        // Aplat, le cas de presque tout un volet : rien à mélanger.
+                        d[x] = p == a[c + 1] && p == b[c] && p == b[c + 1] ? p : Meler(Meler(p, a[c + 1], part[x]), Meler(b[c], b[c + 1], part[x]), ty);
+                    }
+                    for (int x = fin; x < l; x++) d[x] = 0;
+                }
+        }
+
+        // Pose une image carrée au point près : ni sa place ni sa taille ne sont arrondies au pixel, donc une icône qui
+        // grandit ou glisse n'avance pas par à-coups. « bordee » : ses pixels, entourés d'une ligne vide de chaque côté.
+        // « clair » : part de la couleur gardée, de 0 à 256.
+        public void PoserAuPoint(uint[] bordee, int cote, RectF r, uint clair)
+        {
+            float l = r.D - r.G, h = r.B - r.H;
+            if (l <= 0 || h <= 0) return;
+            int x0 = Math.Max(0, (int)Math.Floor(r.G)), x1 = Math.Min(Largeur, (int)Math.Ceiling(r.D)), y0 = Math.Max(0, (int)Math.Floor(r.H)), y1 = Math.Min(Hauteur, (int)Math.Ceiling(r.B));
+            if (x0 >= x1) return;
+            int ligne = cote + 2, n = x1 - x0;
+            int* col = stackalloc int[n]; uint* part = stackalloc uint[n];
+            for (int i = 0; i < n; i++) part[i] = Repere(x0 + i, r.G, l, cote, out col[i]);
+            fixed (uint* source = bordee)
+                for (int y = y0; y < y1; y++)
+                {
+                    int rang; uint ty = Repere(y, r.H, h, cote, out rang);
+                    uint* a = source + rang * ligne, b = a + ligne, d = (uint*)(pixels + (long)y * pas * 4) + x0;
+                    for (int i = 0; i < n; i++)
+                    {
+                        int c = col[i];
+                        uint p = a[c], v = p == a[c + 1] && p == b[c] && p == b[c + 1] ? p : Meler(Meler(p, a[c + 1], part[i]), Meler(b[c], b[c + 1], part[i]), ty);
+                        if (v < 0x01000000) continue;
+                        if (clair < 256) v = (v & 0xFF000000) | (Meler(0, v, clair) & 0x00FFFFFF);
+                        d[i] = v + Attenuer(d[i], 255 - (v >> 24));
+                    }
+                }
+        }
+
+        // Premier des deux voisins, dans l'image bordée, du centre du pixel p, et part du second.
+        static uint Repere(int p, float debut, float etendue, int cote, out int voisin)
+        {
+            float s = Math.Max(0, Math.Min(cote + .998f, (p + .5f - debut) * cote / etendue + .5f));
+            voisin = (int)s;
+            return (uint)((s - voisin) * 256);
+        }
+
+        // Mélange deux pixels prémultipliés, t de 0 à 256.
+        static uint Meler(uint a, uint b, uint t)
+        {
+            const uint M = 0x00FF00FF;
+            return (((a & M) * (256 - t) + (b & M) * t) >> 8 & M) | (((a >> 8 & M) * (256 - t) + (b >> 8 & M) * t) & ~M);
+        }
+
+        // Pose par-dessus les lignes [y0, y1[ d'une toile transparente, décalées de (dx, dy) pixels.
+        public void Superposer(Toile source, int y0, int y1, int dx, float opacite, int dy = 0)
+        {
+            if (opacite <= 0) return;
+            y0 = Math.Max(Math.Max(0, -dy), y0); y1 = Math.Min(Math.Min(Hauteur - dy, source.Hauteur), y1);
+            int debut = Math.Max(0, dx), fin = Math.Min(Largeur, source.Largeur + dx);
+            uint k = (uint)(Math.Min(1, opacite) * 256);
+            for (int y = y0; y < y1; y++)
+            {
+                uint* d = (uint*)(pixels + (long)(y + dy) * pas * 4), s = (uint*)(source.pixels + (long)y * source.pas * 4) - dx;
+                for (int x = debut; x < fin; x++)
+                {
+                    uint v = s[x];
+                    if (v == 0) continue;
+                    if (k < 256) v = Meler(0, v, k);
+                    uint reste = 255 - (v >> 24);
+                    d[x] = v + Attenuer(d[x], reste);
+                }
+            }
+        }
+
+        // Pixel multiplié par k / 255, arrondi par canal.
+        static uint Attenuer(uint p, uint k)
+        {
+            const uint M = 0x00FF00FF, D = 0x00800080;
+            uint rb = (p & M) * k + D, ag = (p >> 8 & M) * k + D;
+            return ((rb + (rb >> 8 & M)) >> 8 & M) | ((ag + (ag >> 8 & M)) & ~M);
         }
 
         // Découpe : rectangle arrondi hors duquel rien n'est posé.
@@ -468,9 +588,7 @@ namespace Design.Interface
         }
 
         // Ombre d'un rectangle arrondi, flou gaussien d'écart-type sigma (la moitié du flou de CSS). Exacte
-        // sur les bords droits, approchée aux coins. Rien n'est posé sous la forme.
-
-        // exact pour un bord droit, approché aux coins. Rien n'est posé sous la forme elle-même (« dessous »).
+        // sur les bords droits, approchée aux coins. Rien n'est posé sous la forme elle-même (« dessous »).
         public void Ombre(RectF r, float rayon, float decalageY, float sigma, Couleur c, RectF dessous, float rayonDessous)
         {
             var o = new RectF(r.G, r.H + decalageY, r.D, r.B + decalageY);

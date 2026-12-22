@@ -12,14 +12,14 @@ namespace Design.Dock
     // L'ordre des icônes est défini dans ContenuDock.
     public sealed class DockFlottant : Surface
     {
-        const int MINUTERIE_APERCU = 1, MINUTERIE_BULLE = 2, MINUTERIE_RESSORT = 3, MINUTERIE_MASQUE = 5, MINUTERIE_QUITTE = 6, MINUTERIE_BASCULE = 7, MINUTERIE_SIGNAL = 8;
+        const int MINUTERIE_APERCU = 1, MINUTERIE_BULLE = 2, MINUTERIE_RESSORT = 3, MINUTERIE_MASQUE = 5, MINUTERIE_QUITTE = 6, MINUTERIE_BASCULE = 7, MINUTERIE_SIGNAL = 8, MINUTERIE_TAILLE = 9;
         const int DELAI_APERCU = 500, DELAI_BULLE = 200, DELAI_RESSORT = 1000, DELAI_MASQUE = 400, DELAI_QUITTE = 300;
         const int BORD_ETIREMENT = 6, SEUIL_GLISSER = 5, MK_LBUTTON = 1;
         static readonly IntPtr IDC_SIZENS = new IntPtr(32645);
         static readonly Couleur PresqueRien = new Couleur(0, 0, 0, 2 / 255f);   // reçoit la souris sans se voir
 
-        // Durées des animations, assez longues pour que le mouvement se lise.
-        const float DUREE_AGRANDIR = 300f, DUREE_MASQUER = 375f, TAU_GLISSEMENT = 135f;
+        // Durées des animations : le mouvement se lit, mais ne se fait pas attendre.
+        const float DUREE_AGRANDIR = 160f, DUREE_MASQUER = 240f, DUREE_TAILLE = 200f, TAU_GLISSEMENT = 80f;
         const float DUREE_BOND = 750f, HAUTEUR_LANCEMENT = .625f, HAUTEUR_ALERTE = 1f;
         const int DUREE_LANCEMENT_MAX = 8000, BONDS_ALERTE = 3;
         public const float PORTEE_CASES = 3f;   // portée de l'agrandissement de chaque côté, en cases
@@ -41,6 +41,7 @@ namespace Design.Dock
         bool survolCorbeille, appuyeCorbeille, depotCorbeille, corbeillePleine;
         readonly List<System.IO.FileSystemWatcher> veillesCorbeille = new List<System.IO.FileSystemWatcher>();
         // Diagnostic : note au journal la place et l'opacité du dock à ce point de l'écran.
+        static readonly int MessageIconeLue = Win32.RegisterWindowMessage("Design.Dock.IconeLue");
         public static readonly int MessageDiagnostic = Win32.RegisterWindowMessage("Design.Dock.Diagnostic");
 
         readonly FondDock fond = new FondDock();
@@ -51,7 +52,6 @@ namespace Design.Dock
         readonly Depot depot = new Depot();
         readonly DeclencheurDock declencheur = new DeclencheurDock();
         readonly Dictionary<string, ImagePixels> icones = new Dictionary<string, ImagePixels>();
-        readonly Dictionary<string, string> noms = new Dictionary<string, string>();
         Cadence cadence;
         bool animations = Cadence.AnimationsPermises();
         List<string> ids;
@@ -70,8 +70,11 @@ namespace Design.Dock
         int etirementDepart, etirementLargeur, etirementTaille;
 
         // Glisser une icône du dock, ou recevoir un dépôt venu de Windows.
-        int presse = -1, presseX, presseY;
+        int presse = -1, presseX, presseY, presseA;
         bool appuye;
+        // Un appui plus bref est un clic, même si la souris bougeait : elle ne s'arrête pas toujours pour cliquer.
+        internal const int CLIC_VIF = 180;   // ms
+        internal static bool EstGlisser(int dx, int dy, int depuis) { return Math.Abs(dx) + Math.Abs(dy) > SEUIL_GLISSER && depuis > CLIC_VIF; }
         ElementDock glisse;
         bool horsDock;
         int rangVide = -1, surIcone = -1, sectionVide = ContenuDock.PRINCIPALE;
@@ -85,7 +88,7 @@ namespace Design.Dock
         float progresAgrandir;          // 0 à 1, linéaire ; l'ampleur en est la courbe
         float sortie;                   // 0 : montré ; 1 : glissé hors de l'écran
         bool sortieVisee;
-        int dernierTic;
+        double dernierTic;   // ms
         readonly Dictionary<string, float> xCase = new Dictionary<string, float>();      // gauche de chaque case, à l'écran
         readonly Dictionary<string, float> apparition = new Dictionary<string, float>(); // 0 à 1 pour une case neuve
         float fondG = float.NaN, fondD = float.NaN;
@@ -144,9 +147,10 @@ namespace Design.Dock
             VeillerCorbeille();
             messageShell = Win32.RegisterWindowMessage("SHELLHOOK");
             Win32.RegisterShellHookWindow(Hwnd);
-            Reserve = new BarreReservee(Hwnd, Win32.ABE_BOTTOM, m.Reserve);
+            Reserve = new BarreReservee(Hwnd, Win32.ABE_BOTTOM, BandeReservee);
             Reserve.Placee += r => Journal.Info("Dock : bande réservée " + r + ", zone de travail " + Win32.ZoneDeTravail());
             if (masquageAuto) declencheur.Poser(); else Reserve.Inscrire();
+            bulle.Preparer(BaseG + m.Largeur / 2, BaseH - Theme.BulleEcart);
         }
 
         public void Arreter()
@@ -162,7 +166,7 @@ namespace Design.Dock
         }
 
         // Plein écran : le dock s'efface d'un coup, puis revient.
-        public void Escamoter() { if (cache) return; cache = true; if (cadence != null) cadence.Arreter(); revele = false; bulle.Cacher(); volante.Cacher(); Cacher(); declencheur.Masquer(); }
+        public void Escamoter() { if (cache) return; cache = true; if (cadence != null) cadence.Arreter(); revele = false; bulle.Cacher(); bulle.QuitterEcran(); volante.Cacher(); Cacher(); declencheur.Masquer(); }
         public void Montrer()
         {
             if (!cache) return;
@@ -170,6 +174,7 @@ namespace Design.Dock
             if (masquageAuto) declencheur.Poser();
             sortie = masquageAuto && !revele ? 1 : 0; sortieVisee = sortie > 0;
             Disposer();
+            bulle.Preparer(BaseG + m.Largeur / 2, BaseH - Theme.BulleEcart);
         }
 
         // Écran changé : le dock et son bord sensible se replacent. La bande réservée suit l'avis de Windows.
@@ -183,7 +188,7 @@ namespace Design.Dock
         void Cacher() { if (Visible) Masquer(); fond.Fermer(); }
 
         // Les icônes d'abord, puis le fond et son ombre dessous : le fond ne doit jamais passer devant.
-        public new void RemettreDevant() { base.RemettreDevant(); if (fond.Ouvert) fond.PoserVoletSous(Hwnd); }
+        public new void RemettreDevant() { base.RemettreDevant(); if (fond.Ouvert) fond.PoserVoletSous(Hwnd); if (bulle.Endormie) { bulle.RemettreDevant(); bulle.PoserOmbre(); } }
 
         // ---------- masquage automatique ----------
 
@@ -210,7 +215,7 @@ namespace Design.Dock
         void PeutEtreCacher()
         {
             if (!masquageAuto || !revele || cache) return;
-            if (menu.Ouvert || glisse != null || etirement != Etirement.Aucun || rangVide >= 0 || surIcone >= 0) return;
+            if (EnVisite || menu.Ouvert || glisse != null || etirement != Etirement.Aucun || rangVide >= 0 || surIcone >= 0) return;
             Win32.POINT c; Win32.GetCursorPos(out c);
             if (Visible && Dans(c, X, Y, Largeur, Hauteur)) return;
             if (bulle.Visible && Dans(c, bulle.X, bulle.Y, bulle.Largeur, bulle.Hauteur)) return;
@@ -230,9 +235,18 @@ namespace Design.Dock
             Journal.Info("Dock : masquage automatique " + (actif ? "activé" : "désactivé") + ", zone de travail " + Win32.ZoneDeTravail());
         }
 
+        // Taux après la case : décochée, 100 ; recochée, le dernier taux de l'utilisateur, qu'on a gardé à part.
+        internal static int BasculerTaux(int taux, bool actif)
+        {
+            const string GARDE = "dock.agrandissement.garde";
+            if (!actif) { Reglages.Ecrire(GARDE, taux); return 100; }
+            int garde = Reglages.Entier(GARDE, 0);
+            return garde > 100 && garde <= 300 ? garde : Theme.DockAgrandissement;
+        }
+
         void ChangerAgrandissement(bool actif)
         {
-            agrandissement = actif ? Theme.DockAgrandissement : 100;
+            agrandissement = BasculerTaux(agrandissement, actif);
             Reglages.Ecrire("dock.agrandissement", agrandissement);
             Journal.Info("Dock : agrandissement " + (actif ? agrandissement + " %" : "désactivé"));
         }
@@ -244,9 +258,79 @@ namespace Design.Dock
             {
                 ElementMenu.Case(Langue.T("Masquage automatique", "Auto-hide"), masquageAuto, delegate { ChangerMasquage(!masquageAuto); }),
                 ElementMenu.Case(Langue.T("Agrandissement", "Magnification"), agrandissement > 100, delegate { ChangerAgrandissement(agrandissement <= 100); }),
+                ElementMenu.Separation(),
+                ElementMenu.Curseur(Langue.T("Taille", "Size"), CurseurTaille()),
+                ElementMenu.Separation(),
+                new RetourOrigine("dock", Reglables).Ligne(),
             };
             menu.Ouvrir(l, xEcran, BaseH - Theme.BulleEcart, 220, ArmerMasque, true);
         }
+
+        // ---------- taille ----------
+
+        int tailleVisee, tailleDepart; double tailleA;   // passage animé d'une taille à l'autre ; 0 hors mouvement
+
+        int Taille { get { return tailleVisee > 0 ? tailleVisee : taille; } }
+
+        // Réglages propres au dock ; ses épingles n'en sont pas.
+        public RetourOrigine.Choix[] Reglables
+        {
+            get
+            {
+                return new[]
+                {
+                    ChoixTaille(),
+                    RetourOrigine.Choix.Case(() => masquageAuto, ChangerMasquage, false),
+                    new RetourOrigine.Choix { Lire = () => agrandissement.ToString(), Poser = v => PoserAgrandissement(int.Parse(v)), Origine = Theme.DockAgrandissement.ToString() },
+                };
+            }
+        }
+
+        RetourOrigine.Choix ChoixTaille()
+        {
+            return new RetourOrigine.Choix { Lire = () => Taille.ToString(), Poser = v => PoserTaille(int.Parse(v)), Origine = Theme.DockCaseBase.ToString() };
+        }
+
+        void PoserAgrandissement(int taux)
+        {
+            agrandissement = Math.Max(100, Math.Min(300, taux));
+            Reglages.Ecrire("dock.agrandissement", agrandissement);
+        }
+
+        void PoserTaille(int t)
+        {
+            t = Math.Max(Theme.DockCaseMin, Math.Min(Theme.DockCaseMax, t));
+            tailleDepart = taille; tailleVisee = t; tailleA = Chrono.Ms;
+            Animer();
+        }
+
+        // Avance le changement de taille ; vrai tant qu'il dure.
+        bool AvancerTaille(double maintenant, int cases, int sep)
+        {
+            if (tailleVisee == 0) return false;
+            float t = animations ? (float)Math.Min(1, (maintenant - tailleA) / DUREE_TAILLE) : 1;
+            taille = (int)Math.Round(tailleDepart + (tailleVisee - tailleDepart) * Agrandissement.Sortante(t));
+            m = MesurerIci(cases, sep);
+            if (t < 1) return true;
+            tailleVisee = 0;
+            FinirEtirement();
+            return false;
+        }
+
+        // La taille change sous le doigt ; la zone de travail attend que le curseur s'arrête.
+        Reglette CurseurTaille()
+        {
+            const float ETENDUE = Theme.DockCaseMax - Theme.DockCaseMin;
+            return new Reglette
+            {
+                Lire = () => (Taille - Theme.DockCaseMin) / ETENDUE, Pas = 2 / ETENDUE, Origine = (Theme.DockCaseBase - Theme.DockCaseMin) / ETENDUE,
+                Dire = v => (int)Math.Round(Theme.DockCaseMin + v * ETENDUE) + " px",
+                Ecrire = v => { tailleVisee = 0; taille = (int)Math.Round(Theme.DockCaseMin + v * ETENDUE); Disposer(); Armer(MINUTERIE_TAILLE, 250); },
+            };
+        }
+
+        // Double-clic hors des icônes : la taille d'origine, puis celle de l'utilisateur.
+        void BasculerTaille() { new RetourOrigine("dock.taille", ChoixTaille()).Basculer(); }
 
         void Armer(int minuterie, int delai) { Win32.SetTimer(Hwnd, new IntPtr(minuterie), (uint)delai, IntPtr.Zero); }
         void Desarmer(int minuterie) { Win32.KillTimer(Hwnd, new IntPtr(minuterie)); }
@@ -269,6 +353,7 @@ namespace Design.Dock
             string s = ContenuDock.Signature(elements);
             if (s == signature) return;
             signature = s;
+            OublierIconesManquantes();
             string apercu = bulle.Apercu ? bulle.ApercuDe : null;
             bool garder = apercu != null && (surBulle || survole);
             if (apercu != null) bulle.Cacher();
@@ -322,6 +407,16 @@ namespace Design.Dock
             return MesuresDock.Pour(taille, cases + CASES_FIXES, (sep >= 0 ? 1 : 0) + SEPARATEURS_FIXES);
         }
 
+        // Le dock à la taille choisie, réduit si ses icônes débordent de l'écran.
+        MesuresDock MesurerIci(int cases, int sep)
+        {
+            return MesuresDock.QuiTient(taille, cases + CASES_FIXES, (sep >= 0 ? 1 : 0) + SEPARATEURS_FIXES, Win32.EcranPrincipal().Largeur - 2 * Theme.DockEcartEcran);
+        }
+
+        // Tient à la taille choisie : une fenêtre de plus réduit parfois le dock, mais ne doit pas redimensionner
+        // toutes les fenêtres agrandies.
+        int BandeReservee { get { return MesuresDock.Pour(Taille, 0, 0).Reserve; } }
+
         // Position de chaque case au repos depuis le bord gauche du dock, et du séparateur placé avant la
         // case « sep ».
         public static float[] Cases(int n, int sep, MesuresDock mesures, out float separateur)
@@ -354,7 +449,7 @@ namespace Design.Dock
             if (cache) return;
             int debut;
             var l = Affichage(out debut);
-            m = Mesurer(taille, l.Count, debut);
+            m = MesurerIci(l.Count, debut);
             if (masquageAuto && !revele && !Visible) return;
             if (masquageAuto && !revele) sortieVisee = true;
             Animer();
@@ -373,17 +468,37 @@ namespace Design.Dock
         void Animer()
         {
             if (cache || cadence == null || cadence.Active) return;
-            dernierTic = Environment.TickCount;
+            dernierTic = Chrono.Ms;
+            releves.Reprendre();
             cadence.Demarrer();
+        }
+
+        const double SOURIS_VIVE = 300;   // ms
+        double sourisA;                   // dernier mouvement de la souris sur le dock
+        void SuivreSouris(int x)
+        {
+            int avant = curseurX;
+            curseurX = x; sourisA = Chrono.Ms;
+            centre.Suivre(x, avant, horsDuDock, Ampleur, m.Case);
+        }
+
+        // Windows ne livre un mouvement de souris qu'une fois les images traitées : chaque image lit donc la place
+        // réelle de la souris.
+        void LireSouris()
+        {
+            if (!survole || horsDuDock || EnVisite) return;
+            Win32.POINT c; Win32.GetCursorPos(out c);
+            if (c.X != curseurX && Dans(c, X, Y, Largeur, Hauteur)) SuivreSouris(c.X);
         }
 
         // Une image : avance les animations, place les fenêtres et dessine. Arrête la cadence au repos.
         void Image()
         {
             if (cache) return;
-            int maintenant = Environment.TickCount;
-            float dt = Math.Max(0, Math.Min(100, maintenant - dernierTic));
-            dernierTic = maintenant;
+            double tic = Chrono.Ms;
+            float dt = (float)Math.Max(0, Math.Min(100, tic - dernierTic));
+            dernierTic = tic;
+            int maintenant = (int)tic;
             bool bouge = false;
 
             // Agrandissement : monte tant que la souris est sur le dock, redescend ensuite.
@@ -411,9 +526,10 @@ namespace Design.Dock
                 return;
             }
 
-            // Glissement exponentiel des cases vers leur place, 450 ms environ.
+            // Glissement exponentiel des cases vers leur place, 270 ms environ.
             int debut;
             var l = Affichage(out debut);
+            bouge |= AvancerTaille(tic, l.Count, debut);
             float sep, finRepos;
             var x = Cases(l.Count, debut, m, out sep, out finRepos);
             int bg = BaseG;
@@ -450,7 +566,11 @@ namespace Design.Dock
             float ampleur = Ampleur;
             var ag = new Agrandissement(m.Case, m.Case + (Agrandissement.Hauteur(m.Case, agrandissement) - m.Case) * ampleur, m.Case * PORTEE_CASES);
             if (!animations) centre = new CentreAgrandi();
+            LireSouris();
             bouge |= centre.Avancer(curseurX, dt);
+            bouge |= bulle.Avancer(dt);
+            // La souris bouge encore : la cadence ne s'arrête pas entre deux de ses mouvements.
+            bouge |= AgrandissementPermis && survole && animations && tic - sourisA < SOURIS_VIVE;
             float c = centre.X;
             float fondG2 = ag.Position(fondCibleG, c), fondD2 = ag.Position(fondCibleD, c);
             float bas = BaseH + m.Hauteur + sortie * (m.Hauteur + Theme.DockEcartEcran);   // bas du dock à l'écran
@@ -481,6 +601,17 @@ namespace Design.Dock
                 plusHaut = Math.Max(plusHaut, bas - hautIcone);
             }
 
+            // Le repère de l'application active s'élargit, celui de la précédente se resserre.
+            var reperes = new float[l.Count];
+            for (int i = 0; i < l.Count; i++)
+            {
+                if (l[i] == null) continue;
+                float cible = l[i].Fenetres.Exists(f => f.Hwnd == fenetres.Active) ? 1 : 0, part;
+                if (!repere.TryGetValue(l[i].Id, out part) || !animations || !Visible) part = cible; else part += (cible - part) * k;
+                if (Math.Abs(cible - part) < .02f) part = cible; else bouge = true;
+                repere[l[i].Id] = reperes[i] = part;
+            }
+
             // Au repos, la fenêtre des icônes couvre le fond ; sinon elle s'agrandit pour tout ce qui
             // dépasse. Elle descend toujours jusqu'au bord de l'écran : on peut viser une icône en butant en
             // bas.
@@ -504,6 +635,12 @@ namespace Design.Dock
             }
 
             // Fond, puis fenêtre des icônes devant lui.
+            bool mobile = bouge || progresAgrandir != vise;
+            // Les fenêtres gardent en permanence la place de leur agrandissement : la prendre au premier mouvement coûtait
+            // vingt millisecondes, juste quand la souris arrive.
+            fond.Immobiliser(160, 0);
+            int plusGrand = (int)Agrandissement.Hauteur(m.Case, agrandissement);
+            Immobiliser((plusGrand + 63) / 32 * 32, (plusGrand + 63) / 32 * 32);
             int fy = (int)Math.Round(bas) - m.Hauteur;
             releves.Marquer();
             bool fondParu = fond.Poser(fg, fy, fd - fg, m.Hauteur, m.Rayon);
@@ -511,7 +648,7 @@ namespace Design.Dock
             fondG = fondG2; fondD = fondD2;
             imageCourante = new ImageDock
             {
-                Liste = l, Gauches = g2, Echelles = e2, Rebonds = rebonds, Separateur = sepEcran >= 0 ? ag.Position(sepEcran, c) : -1,
+                Liste = l, Mobile = mobile, Gauches = g2, Echelles = e2, Rebonds = rebonds, Reperes = reperes, Separateur = sepEcran >= 0 ? ag.Position(sepEcran, c) : -1,
                 CorbeilleG = qg, CorbeilleE = qe,
                 Bas = bas, FondG = fondG2, FondD = fondD2, Tete = survole && ag.S > 0 ? tete : 0,
             };
@@ -521,6 +658,7 @@ namespace Design.Dock
             releves.Marquer();
             if (!Visible) { Afficher(); fond.PoserVoletSous(Hwnd); } else if (fondParu) fond.PoserVoletSous(Hwnd);
             PlacerBulle();
+            bulle.Reposer();
             releves.EtapeC();
             if (glisse == null && rangVide < 0 && etirement == Etirement.Aucun && ampleur <= 0 && !bouge) NoterDisposition(l, gauches, sepEcran, corbeilleX);
             if (cadence != null) { if (bouge || progresAgrandir != vise) cadence.Demarrer(); else cadence.Arreter(); }
@@ -544,9 +682,17 @@ namespace Design.Dock
 
         sealed class ImageDock
         {
-            public List<ElementDock> Liste; public float[] Gauches, Echelles, Rebonds; public float Separateur, Bas, FondG, FondD, Tete, CorbeilleG, CorbeilleE;
+            public List<ElementDock> Liste; public bool Mobile; public float[] Gauches, Echelles, Rebonds, Reperes; public float Separateur, Bas, FondG, FondD, Tete, CorbeilleG, CorbeilleE;
         }
         ImageDock imageCourante;
+        readonly Dictionary<string, float> repere = new Dictionary<string, float>();   // 0 : ouverte, 1 : active
+
+        // Un point sous une application ouverte, une barrette sous celle qui est devant.
+        public static RectF PlaceRepere(float centre, float y, float point, float part)
+        {
+            float demi = point * (1 + 2.5f * part) / 2f;
+            return new RectF(centre - demi, y - point / 2f, centre + demi, y + point / 2f);
+        }
 
         protected override void Dessiner(Pinceau p)
         {
@@ -577,16 +723,18 @@ namespace Design.Dock
                 float cote = m.Icone * echelle, ix = cg + decalage * echelle, iy = bas - m.Marge - decalage * echelle - cote;
                 if (depotCorbeille) p.RemplirArrondi(new RectF(cg + 1, haut + m.Marge - 1, cd - 1, haut + m.Marge + m.Case + 1), m.Case * .22f, Theme.Survol);
                 var icone = Icone(CorbeilleWindows.Element);
-                if (icone != null) p.Image(icone, new RectF((float)Math.Round(ix), (float)Math.Round(iy), (float)Math.Round(ix) + (float)Math.Round(cote), (float)Math.Round(iy) + (float)Math.Round(cote)), 1f, appuyeCorbeille && survolCorbeille ? .5f : 0f);
+                PeindreIcone(p, icone, ix, iy, cote, im.Mobile, appuyeCorbeille && survolCorbeille);
                 corbeilleVue = new RectF(cg, Math.Min(iy, haut), cd, Math.Max(bas, Hauteur));
                 hautIcones = Math.Min(hautIcones, iy);
-                DeclarerZone("corbeille", corbeilleVue, delegate { appuyeCorbeille = false; bulle.Cacher(); CorbeilleWindows.Ouvrir(); }, null);
+                DeclarerZone("corbeille", corbeilleVue, delegate { appuyeCorbeille = false; bulle.Cacher(); CorbeilleWindows.Ouvrir(); }, OuvrirMenuCorbeille);
+                if (EnVisite && CleVisee == "corbeille") Cerner(p, cg, iy, cd, iy + cote);
             }
             for (int i = 0; i < im.Liste.Count; i++)
             {
                 var e = im.Liste[i];
                 if (e == null) continue;
-                int index = elements.IndexOf(e);
+                int index = ContenuDock.Rang(elements, e);
+                if (index < 0) continue;
                 float echelle = im.Echelles[i] / m.Case;
                 float cg = im.Gauches[i] - ox, cd = cg + im.Echelles[i];
                 float cote = m.Icone * echelle;
@@ -595,19 +743,31 @@ namespace Design.Dock
                 if (index == surIcone) p.RemplirArrondi(new RectF(cg + 1, haut + m.Marge - 1, cd - 1, haut + m.Marge + m.Case + 1), m.Case * .22f, Theme.Survol);
                 var icone = Icone(e.Id);
                 bool presseIci = appuye && index == presse && index == survol;
-                if (icone != null) p.Image(icone, new RectF((float)Math.Round(ix), (float)Math.Round(iy), (float)Math.Round(ix) + (float)Math.Round(cote), (float)Math.Round(iy) + (float)Math.Round(cote)), 1f, presseIci ? .5f : 0f);
+                PeindreIcone(p, icone, ix, iy, cote, im.Mobile, presseIci);
                 if (!animations && EnRebond(e.Id))
-                    p.ContourArrondi(new RectF(cg + 1, iy - 2, cd - 1, iy + cote + 2), m.Case * .18f, Theme.Accent, 2);
+                    Cerner(p, cg, iy, cd, iy + cote);
+                if (EnVisite && CleVisee == "e" + index) Cerner(p, cg, iy, cd, iy + cote);
                 var bouton = EtatDe(e);
                 if (bouton != null) DessinerBouton(p, bouton, (float)Math.Round(ix), (float)Math.Round(iy), (float)Math.Round(cote));
                 float espaceBas = m.Marge + decalage;
-                if (e.Fenetres.Count > 0) p.Disque((cg + cd) / 2f, bas - espaceBas / 2f, m.Point / 2f, Theme.DockPoint);
+                if (e.Fenetres.Count > 0) p.RemplirArrondi(PlaceRepere((cg + cd) / 2f, bas - espaceBas / 2f, m.Point, im.Reperes[i]), m.Point / 2f, Theme.DockPoint);
                 // La case agrandie est cliquable sur toute sa hauteur, et jusqu'au bord de l'écran.
                 var zone = new RectF(cg, Math.Min(iy, haut), cd, Math.Max(bas, Hauteur));
                 casesVues.Add(zone); indexVus.Add(index);
                 DeclarerZone("e" + index, zone, delegate { Cliquer(index); }, delegate { OuvrirMenu(index); }, e.Id);
             }
         }
+
+        // En mouvement, l'icône se pose au point près ; à l'arrêt, sur les pixels, où elle est la plus nette.
+        static void PeindreIcone(Pinceau p, ImagePixels icone, float x, float y, float cote, bool mobile, bool appuyee)
+        {
+            float noir = appuyee ? .5f : 0f;
+            if (mobile) { p.ImageAuPoint(icone, new RectF(x, y, x + cote, y + cote), noir); return; }
+            x = (float)Math.Round(x); y = (float)Math.Round(y); cote = (float)Math.Round(cote);
+            p.Image(icone, new RectF(x, y, x + cote, y + cote), 1f, noir);
+        }
+
+        void Cerner(Pinceau p, float g, float h, float d, float b) { p.ContourArrondi(new RectF(g + 1, h - 2, d - 1, b + 2), m.Case * .18f, Theme.Accent, 2); }
 
         // Lueur du verre à l'abscisse x, découpée à la forme du fond.
         public static void PeindreLueur(Pinceau p, RectF fond, MesuresDock m, float x)
@@ -690,15 +850,41 @@ namespace Design.Dock
         ImagePixels Icone(string id)
         {
             ImagePixels img;
-            if (!icones.TryGetValue(id, out img)) { img = Applications.Icone(id, Theme.DockIconeSource); icones[id] = img; }
+            if (icones.TryGetValue(id, out img)) return img;
+            // Au premier affichage, on attend les icônes : le dock paraît complet. Ensuite, Windows peut mettre des
+            // secondes à répondre, et la case reste vide un instant plutôt que de tout figer.
+            if (!Visible) img = Applications.Icone(id, Theme.DockIconeSource); else LireIcone(id);
+            LireNom(id);
+            icones[id] = img;
             return img;
         }
 
-        string Nom(string id)
+        LectureEnFile<KeyValuePair<string, ImagePixels>> lectureIcones;
+
+        void LireIcone(string id) { Lire(() => new KeyValuePair<string, ImagePixels>(id, Applications.IconeApart(id, Theme.DockIconeSource))); }
+
+        // Lu d'avance avec l'icône : le premier survol n'attend pas Windows.
+        void LireNom(string id) { Lire(() => { Applications.Nom(id); return new KeyValuePair<string, ImagePixels>(id, null); }); }
+
+        void Lire(Func<KeyValuePair<string, ImagePixels>> lire)
         {
-            string n;
-            if (!noms.TryGetValue(id, out n)) { n = Applications.Nom(id); noms[id] = n; }
-            return n;
+            if (lectureIcones == null) lectureIcones = new LectureEnFile<KeyValuePair<string, ImagePixels>>(delegate { Win32.PostMessage(Hwnd, MessageIconeLue, IntPtr.Zero, IntPtr.Zero); });
+            lectureIcones.Ajouter(lire);
+        }
+
+        void IconesLues()
+        {
+            KeyValuePair<string, ImagePixels> lue;
+            bool neuve = false;
+            while (lectureIcones != null && lectureIcones.Prendre(out lue))
+                if (lue.Value != null) { icones[lue.Key] = lue.Value; neuve = true; }
+            if (neuve && Visible) Redessiner();
+        }
+
+        // Une icône que Windows n'a pas su donner est redemandée quand le contenu du dock change.
+        void OublierIconesManquantes()
+        {
+            foreach (string id in new List<string>(icones.Keys)) if (icones[id] == null) icones.Remove(id);
         }
 
         // Case de l'élément dans la dernière image, à l'écran ; null si elle n'est pas montrée.
@@ -720,15 +906,17 @@ namespace Design.Dock
             bulle.Cacher();
             var e = elements[i];
             if (e.Fenetres.Count == 0) { Lancer(e); return; }
-            bool active = e.Fenetres.Exists(f => f.Hwnd == fenetres.Active && !Win32.IsIconic(f.Hwnd));
-            if (active) Fenetres.Reduire(e.Fenetres); else Fenetres.Montrer(e.Fenetres);
+            // Windows change parfois le premier plan sans l'annoncer : on le lit au moment du clic.
+            bool reduire = PremierPlan.DoitReduire(PremierPlan.Devant(e.Fenetres, fenetres.Active), PremierPlan.DepuisRamenee(e.Fenetres)) && !ParClavier;
+            Journal.Info("Dock : " + e.Id + (reduire ? " réduit" : " ramené"));
+            if (reduire) Fenetres.Reduire(e.Fenetres); else Fenetres.Montrer(e.Fenetres);
         }
 
         void Lancer(ElementDock e)
         {
             Applications.Lancer(e.Id);
             if (!Applications.EstApplication(e.Id)) return;
-            lance = e.Id; lanceDepuis = Environment.TickCount;
+            lance = e.Id; lanceDepuis = (int)Chrono.Ms;
             if (!animations) ArmerSignal();
             Journal.Info("Dock : lancement de " + e.Id);
             Animer();
@@ -769,9 +957,10 @@ namespace Design.Dock
         {
             var e = elements.Find(x => x.Fenetres.Exists(f => f.Hwnd == fenetre));
             if (e == null || fenetre == Win32.GetForegroundWindow() || alertes.ContainsKey(e.Id)) return;
-            alertes[e.Id] = Environment.TickCount;
+            alertes[e.Id] = (int)Chrono.Ms;
             if (!animations) ArmerSignal();
-            Journal.Info("Dock : alerte de " + e.Id);
+            int devant; Win32.GetWindowThreadProcessId(Win32.GetForegroundWindow(), out devant);
+            Journal.Info("Dock : alerte de " + e.Id + ", derrière " + AuDessus.Nom(devant));
             Animer();
         }
 
@@ -798,7 +987,7 @@ namespace Design.Dock
             {
                 var une = f;
                 string titre = Win32.Titre(f.Hwnd);
-                l.Add(ElementMenu.Ligne(Pinceau.Tronquer(titre.Length == 0 ? Nom(e.Id) : titre, Theme.Menu, 360), null,
+                l.Add(ElementMenu.Ligne(Pinceau.Tronquer(titre.Length == 0 ? Applications.Nom(e.Id) : titre, Theme.Menu, 360), null,
                     delegate { Fenetres.Montrer(new List<FenetreApp> { une }); }));
             }
             if (l.Count > 0) l.Add(ElementMenu.Separation());
@@ -807,9 +996,11 @@ namespace Design.Dock
             if (e.Epingle) l.Add(ElementMenu.Ligne(Langue.T("Retirer du Dock", "Remove from Dock"), null, "\uE77A", delegate { var n = new List<string>(ids); n.RemoveAll(autre => autre == id); Enregistrer(n); }));
             else l.Add(ElementMenu.Ligne(Langue.T("Garder dans le Dock", "Keep in Dock"), null, "\uE718", delegate { Enregistrer(ContenuDock.Garder(elements, id)); }));
 
-            string cible = Applications.Cible(id);
+            // Cible déjà connue du dock : la redemander à Windows peut bloquer l'interface plusieurs secondes. Une
+            // application du Store n'a pas de fichier à montrer.
+            string cible = id.IndexOf('!') < 0 ? e.Cible : null;
             if (cible != null && Applications.EstChemin(cible))
-                l.Add(ElementMenu.Ligne(Langue.T("Afficher dans l’Explorateur", "Show in File Explorer"), null, "\uE838", delegate { Applications.MontrerDansExplorateur(id); }));
+                l.Add(ElementMenu.Ligne(Langue.T("Afficher dans l’Explorateur", "Show in File Explorer"), null, "\uE838", delegate { Applications.MontrerDansExplorateur(cible); }));
             if (e.Fenetres.Count > 0)
             {
                 var toutes = new List<FenetreApp>(e.Fenetres);
@@ -822,23 +1013,26 @@ namespace Design.Dock
 
         // ---------- corbeille ----------
 
+        long nombreCorbeille;   // dernier compte lu ; le nom se redemande à chaque image de l'agrandissement
+
         // « Corbeille », avec son contenu si elle n'est pas vide.
         string NomCorbeille()
         {
-            long n, o;
-            if (!CorbeilleWindows.Lire(out n, out o) || n <= 0) return NOM_CORBEILLE;
-            return NOM_CORBEILLE + " · " + n + (n > 1 ? Langue.T(" éléments", " items") : Langue.T(" élément", " item"));
+            long n = nombreCorbeille;
+            if (n <= 0) return NOM_CORBEILLE;
+            return NOM_CORBEILLE + " · " + Compte(n);
         }
+
+        static string Compte(long n) { return n + (n > 1 ? Langue.T(" éléments", " items") : Langue.T(" élément", " item")); }
 
         void OuvrirMenuCorbeille()
         {
             bulle.Cacher();
-            long n, o;
-            bool lue = CorbeilleWindows.Lire(out n, out o);
             var l = new List<ElementMenu>();
             l.Add(ElementMenu.Ligne(Langue.T("Ouvrir", "Open"), null, "\uE8A7", CorbeilleWindows.Ouvrir));
             var vider = ElementMenu.Ligne(Langue.T("Vider la corbeille…", "Empty Recycle Bin…"), null, "\uE74D", CorbeilleWindows.Vider);
-            vider.Inactif = !lue || n <= 0;
+            vider.Inactif = nombreCorbeille <= 0; vider.Danger = true;
+            if (nombreCorbeille > 0) vider.Detail = Compte(nombreCorbeille);
             l.Add(vider);
             menu.Ouvrir(l, (int)Math.Round(corbeilleVue.G + X), BaseH - Theme.BulleEcart, 220, ArmerMasque, true);
             Animer();
@@ -860,7 +1054,8 @@ namespace Design.Dock
                 catch (Exception e) { Journal.Erreur("Dock : corbeille non surveillée (" + d + ") : " + e.Message); }
             }
             long n, o;
-            corbeillePleine = CorbeilleWindows.Lire(out n, out o) && n > 0;
+            nombreCorbeille = CorbeilleWindows.Lire(out n, out o) ? n : -1;
+            corbeillePleine = nombreCorbeille > 0;
             lectureCorbeille = new LectureAPart<long>(Hwnd, MessageCorbeilleLue, CompterCorbeille, 150);
         }
 
@@ -870,10 +1065,10 @@ namespace Design.Dock
         {
             bool pleine = n > 0;
             Journal.Info("Dock : corbeille relue (" + n + " élément(s))");
+            nombreCorbeille = n;
             if (pleine == corbeillePleine) return;
             corbeillePleine = pleine;
-            icones.Remove(CorbeilleWindows.Element);   // Windows choisit l'icône pleine ou vide
-            if (Visible) Redessiner();
+            LireIcone(CorbeilleWindows.Element);   // Windows choisit l'icône pleine ou vide ; l'ancienne reste jusque-là
         }
 
         // ---------- survol : nom, puis aperçu ----------
@@ -900,12 +1095,15 @@ namespace Design.Dock
             int bas = HautBulle(survol), cx = CentreEcran(survol);
             if (bas == bulleBas && cx == bulleX) return;
             bulleBas = bas; bulleX = cx;
-            bulle.MontrerNom(Nom(elements[survol].Id), cx, bas);
+            bulle.MontrerNom(Applications.Nom(elements[survol].Id), cx, bas);
         }
         int bulleBas, bulleX;
 
+        protected override bool ImageEnRoute { get { return cadence != null && cadence.Active; } }
+
         protected override void SurvolChange(string cle)
         {
+            if (EnVisite && cle == null) return;
             Desarmer(MINUTERIE_APERCU); Desarmer(MINUTERIE_BASCULE);
             survolCorbeille = cle == "corbeille";
             survol = cle != null && cle.StartsWith("e") ? int.Parse(cle.Substring(1)) : -1;
@@ -917,6 +1115,41 @@ namespace Design.Dock
             MontrerSurvol();
         }
 
+        // ---------- parcours au clavier ----------
+
+        Win32.POINT sourisVisite;
+
+        protected override string PremiereVisee { get { return "e0"; } }
+
+        public override void Visiter(IntPtr retour)
+        {
+            Reveler();
+            base.Visiter(retour);
+        }
+
+        // Une case visée s'agrandit et montre son nom, comme sous la souris.
+        protected override void ViseeChange(string cle)
+        {
+            if (cle == null)
+            {
+                survole = false; survol = -1; survolCorbeille = false;
+                Desarmer(MINUTERIE_APERCU); bulle.Cacher();
+                Animer(); ArmerMasque();
+                return;
+            }
+            Win32.GetCursorPos(out sourisVisite);
+            int i = cle == "corbeille" ? -1 : int.Parse(cle.Substring(1)), avant = curseurX;
+            float g;
+            if (xCase.TryGetValue(i < 0 ? CORBEILLE : elements[i].Id, out g)) curseurX = (int)Math.Round(g + m.Case / 2f);
+            centre.Suivre(curseurX, avant, !survole, Ampleur, m.Case / 2f);
+            survole = true; survolCorbeille = i < 0; survol = i;
+            MontrerSurvol();
+            Desarmer(MINUTERIE_APERCU);
+            Animer();
+        }
+
+        protected override void ActionneeAuClavier() { if (menu.Ouvert) menu.ChoisirPremiere(); }
+
         // Montre le nom, puis l'aperçu. Hors de toute case, la bulle se cache après un court délai.
         void MontrerSurvol()
         {
@@ -926,12 +1159,14 @@ namespace Design.Dock
                 Desarmer(MINUTERIE_BULLE);
                 bulleBas = HautBulleCorbeille(); bulleX = (int)Math.Round((corbeilleVue.G + corbeilleVue.D) / 2 + X);
                 bulle.MontrerNom(NomCorbeille(), bulleX, bulleBas);
+                Animer();
                 return;
             }
             if (survol < 0 || etirement != Etirement.Aucun || glisse != null || survol >= elements.Count) { Armer(MINUTERIE_BULLE, DELAI_BULLE); return; }
             Desarmer(MINUTERIE_BULLE);
             bulleBas = HautBulle(survol); bulleX = CentreEcran(survol);
-            bulle.MontrerNom(Nom(elements[survol].Id), bulleX, bulleBas);
+            bulle.MontrerNom(Applications.Nom(elements[survol].Id), bulleX, bulleBas);
+            Animer();
             if (elements[survol].Fenetres.Count > 0) Armer(MINUTERIE_APERCU, DELAI_APERCU);
         }
 
@@ -939,7 +1174,7 @@ namespace Design.Dock
         // extinction.
         void ArmerSignal()
         {
-            int t = Environment.TickCount, attente = int.MaxValue;
+            int t = (int)Chrono.Ms, attente = int.MaxValue;
             if (lance != null)
             {
                 attente = DUREE_LANCEMENT_MAX - (t - lanceDepuis);
@@ -959,6 +1194,7 @@ namespace Design.Dock
             if (id == MINUTERIE_SIGNAL) { if (!animations) { ArmerSignal(); if (Visible) Redessiner(); } return; }
             if (id == MINUTERIE_BULLE) { if (survol < 0) bulle.Cacher(); return; }
             if (id == MINUTERIE_BASCULE) { MontrerSurvol(); return; }
+            if (id == MINUTERIE_TAILLE) { FinirEtirement(); return; }
             if (id == MINUTERIE_MASQUE) { PeutEtreCacher(); return; }
             if (id == MINUTERIE_RESSORT)
             {
@@ -976,13 +1212,13 @@ namespace Design.Dock
             var e = elements[i];
             var liste = new List<FenetreApp>(e.Fenetres);
             liste.Sort((a, b) => b.Ordre.CompareTo(a.Ordre));
-            bulle.MontrerApercu(e.Id, Nom(e.Id), Icone(e.Id), liste, CentreEcran(i), HautBulle(i));
+            bulle.MontrerApercu(e.Id, Applications.Nom(e.Id), Icone(e.Id), liste, CentreEcran(i), HautBulle(i));
         }
 
         // La souris n'est ni sur le dock ni sur la bulle : l'agrandissement redescend.
         void Quitter()
         {
-            if (surBulle) return;
+            if (surBulle || EnVisite) return;
             Win32.POINT c; Win32.GetCursorPos(out c);
             if (Visible && Dans(c, X, Y, Largeur, Hauteur) && Opacite(c.X - X, c.Y - Y) > 0) return;
             survole = false;
@@ -997,7 +1233,7 @@ namespace Design.Dock
         {
             var sans = elements.FindAll(e => e != glisse);
             int debut = ContenuDock.NombreAGauche(sans);
-            var m0 = Mesurer(taille, sans.Count, debut);
+            var m0 = MesurerIci(sans.Count, debut);
             var ecran = Win32.EcranPrincipal();
             int gauche = ecran.Left + (ecran.Largeur - m0.Largeur) / 2, haut = ecran.Bottom - Theme.DockEcartEcran - m0.Hauteur;
             section = ContenuDock.PRINCIPALE;
@@ -1013,7 +1249,7 @@ namespace Design.Dock
         {
             dans = 0;
             int debut = SeparateurAuRepos(ContenuDock.NombreAGauche(elements), elements.Count);
-            var m0 = Mesurer(taille, elements.Count, debut);
+            var m0 = MesurerIci(elements.Count, debut);
             var ecran = Win32.EcranPrincipal();
             int gauche = ecran.Left + (ecran.Largeur - m0.Largeur) / 2, haut = ecran.Bottom - Theme.DockEcartEcran - m0.Hauteur;
             if (yEcran < haut || yEcran > haut + m0.Hauteur) return -1;
@@ -1175,6 +1411,7 @@ namespace Design.Dock
             if (msg == MessageReleves) { releves.Ecrire(System.IO.Path.Combine(Journal.Dossier, "dock_images.txt")); traite = true; return IntPtr.Zero; }
             if (msg == MessageCorbeille) { if (lectureCorbeille != null) lectureCorbeille.Demander(); traite = true; return IntPtr.Zero; }
             if (msg == MessageCorbeilleLue) { long n; if (lectureCorbeille != null && lectureCorbeille.Prendre(out n)) CorbeilleChangee(n); traite = true; return IntPtr.Zero; }
+            if (msg == MessageIconeLue) { IconesLues(); traite = true; return IntPtr.Zero; }
             if (msg == MessageDiagnostic)
             {
                 int px = Win32.BasMot(l), py = Win32.HautMot(l);
@@ -1203,14 +1440,17 @@ namespace Design.Dock
                     break;
                 case Win32.WM_LBUTTONDOWN:
                 {
-                    int x = Win32.BasMot(l), y = Win32.HautMot(l);
-                    Win32.GetCursorPos(out c);
+                    int x = DansX(Win32.BasMot(l)), y = DansY(Win32.HautMot(l));
+                    c = Win32.PlaceDuMessage();
+                    if (ElementSous(x, y) < 0 && !SurCorbeille(c.X, c.Y) || SurBord(x) || SurSeparateur(x))
+                        if (DoubleAppui(c.X, c.Y)) { BasculerTaille(); traite = true; break; }
                     if (SurBord(x) || SurSeparateur(x))
                     {
+                        tailleVisee = 0;
                         etirement = SurBord(x) ? Etirement.Bord : Etirement.Separateur;
                         etirementDroite = c.X >= (fondG + fondD) / 2;
                         etirementDepart = etirement == Etirement.Bord ? c.X : c.Y;
-                        etirementLargeur = m.Largeur; etirementTaille = taille;
+                        etirementLargeur = m.Largeur; etirementTaille = m.Case;
                         Journal.Info("Dock : étirement " + (etirement == Etirement.Bord ? (etirementDroite ? "par le bord droit" : "par le bord gauche") : "par le séparateur")
                             + " depuis " + c.X + "," + c.Y + " (fond " + (int)fondG + "-" + (int)fondD + ", largeur " + m.Largeur + ")");
                         bulle.Cacher();
@@ -1219,21 +1459,21 @@ namespace Design.Dock
                         traite = true;
                         break;
                     }
-                    presse = ElementSous(x, y); presseX = c.X; presseY = c.Y; appuye = presse >= 0;
+                    presse = ElementSous(x, y); presseX = c.X; presseY = c.Y; presseA = Win32.GetMessageTime(); appuye = presse >= 0;
                     appuyeCorbeille = presse < 0 && x >= corbeilleVue.G && x < corbeilleVue.D && y >= corbeilleVue.H && y < corbeilleVue.B;
                     if (appuye || appuyeCorbeille) Redessiner();
                     break;
                 }
                 case Win32.WM_MOUSEMOVE:
                     Win32.GetCursorPos(out c);
+                    // Le dock qui s'agrandit passe sous une souris immobile : le clavier garde la main.
+                    if (EnVisite && c.X == sourisVisite.X && c.Y == sourisVisite.Y) { traite = true; break; }
                     Desarmer(MINUTERIE_QUITTE);
                     if (masquageAuto && sortieVisee) Reveler();   // on peut le rattraper pendant qu'il glisse dehors
                     if (!survole) { survole = true; Animer(); }
                     if (c.X != curseurX || horsDuDock)
                     {
-                        int avant = curseurX;
-                        curseurX = c.X;
-                        centre.Suivre(c.X, avant, horsDuDock, Ampleur, m.Case);
+                        SuivreSouris(c.X);
                         if (Ampleur > 0 || AgrandissementPermis) Animer(); else if (glisse == null) Redessiner();
                     }
                     horsDuDock = false;
@@ -1243,16 +1483,26 @@ namespace Design.Dock
                             ? MesuresDock.TailleDepuisLargeur(etirementLargeur + 2 * (c.X - etirementDepart) * (etirementDroite ? 1 : -1), elements.Count + CASES_FIXES, (SeparateurAuRepos(ContenuDock.NombreAGauche(elements), elements.Count) >= 0 ? 1 : 0) + SEPARATEURS_FIXES)
 
                             : Math.Max(Theme.DockCaseMin, Math.Min(Theme.DockCaseMax, etirementTaille + (etirementDepart - c.Y)));
-                        if (t != taille) { taille = t; Disposer(); }
+                        int avantEtirement = taille;
+                        taille = t;
+                        // Au-delà de ce qui tient à l'écran, tirer encore ne changerait rien de visible.
+                        taille = Math.Max(Theme.DockCaseMin, Math.Min(t, MesurerIci(elements.Count, SeparateurAuRepos(ContenuDock.NombreAGauche(elements), elements.Count)).Case));
+                        if (taille != avantEtirement) Disposer();
                         traite = true;
                     }
                     else if (glisse != null) { SuivreGlisser(); traite = true; }
-                    else if (presse >= 0 && ((long)w & MK_LBUTTON) != 0 && Math.Abs(c.X - presseX) + Math.Abs(c.Y - presseY) > SEUIL_GLISSER)
-                    { CommencerGlisser(); SuivreGlisser(); traite = true; }
+                    else if (presse >= 0 && ((long)w & MK_LBUTTON) != 0)
+                    {
+                        var place = Win32.PlaceDuMessage();
+                        if (EstGlisser(place.X - presseX, place.Y - presseY, Win32.GetMessageTime() - presseA)) { CommencerGlisser(); SuivreGlisser(); traite = true; }
+                    }
                     break;
                 case Win32.WM_LBUTTONUP:
+                    // Relâché sur la case voisine d'un geste vif : c'est l'icône appuyée que l'on voulait.
+                    int voulue = presse >= 0 && glisse == null && Win32.GetMessageTime() - presseA <= CLIC_VIF && ElementSous(DansX(Win32.BasMot(l)), DansY(Win32.HautMot(l))) != presse ? presse : -1;
                     presse = -1;
                     if (appuye) { appuye = false; Redessiner(); }
+                    if (voulue >= 0) Cliquer(voulue);
                     if (appuyeCorbeille) { appuyeCorbeille = false; Redessiner(); }
                     if (etirement != Etirement.Aucun || glisse != null) { Win32.ReleaseCapture(); traite = true; }
                     break;
@@ -1262,13 +1512,14 @@ namespace Design.Dock
                     break;
                 case Win32.WM_RBUTTONUP:
                 {
-                    int rx = Win32.BasMot(l), ry = Win32.HautMot(l);
+                    int rx = DansX(Win32.BasMot(l)), ry = DansY(Win32.HautMot(l));
                     if (rx >= corbeilleVue.G && rx < corbeilleVue.D && ry >= corbeilleVue.H && ry < corbeilleVue.B) { OuvrirMenuCorbeille(); traite = true; break; }
                 }
-                    if (ElementSous(Win32.BasMot(l), Win32.HautMot(l)) < 0) { Win32.GetCursorPos(out c); OuvrirMenuDock(c.X); traite = true; }
+                    if (ElementSous(DansX(Win32.BasMot(l)), DansY(Win32.HautMot(l))) < 0) { Win32.GetCursorPos(out c); OuvrirMenuDock(c.X); traite = true; }
                     break;
                 case Win32.WM_MOUSELEAVE:
                     appuye = false; presse = -1; horsDuDock = true;
+                    if (EnVisite) break;
                     // Entre l'icône et la bulle il y a un vide : le survol tient le temps de le traverser.
                     if (bulle.Visible && !surBulle) Armer(MINUTERIE_QUITTE, DELAI_QUITTE);
                     else if (!surBulle) { survole = false; Animer(); }
@@ -1276,7 +1527,7 @@ namespace Design.Dock
                     break;
                 case Win32.WM_MBUTTONUP:
                 {
-                    int i = ElementSous(Win32.BasMot(l), Win32.HautMot(l));
+                    int i = ElementSous(DansX(Win32.BasMot(l)), DansY(Win32.HautMot(l)));
                     if (i >= 0) Lancer(elements[i]);
                     traite = true;
                     break;
@@ -1290,7 +1541,7 @@ namespace Design.Dock
             etirement = Etirement.Aucun;
             ArmerMasque();
             Reglages.Ecrire("dock.taille", taille);
-            if (Reserve != null) Reserve.Changer(m.Reserve);
+            if (Reserve != null) Reserve.Changer(BandeReservee);
             Journal.Info("Dock : taille " + taille + " px, largeur " + m.Largeur + " px");
             Animer();
         }

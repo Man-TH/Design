@@ -191,6 +191,13 @@ namespace Design.Dock
             return Bascule.Montrer;
         }
 
+        // Place d'un élément dessiné dans la liste courante, -1 s'il n'y est plus. Par identifiant : chaque changement de
+        // fenêtre refait la liste avec des objets neufs, même quand l'image reste la même.
+        public static int Rang(List<ElementDock> elements, ElementDock dessine)
+        {
+            return elements.FindIndex(e => string.Equals(e.Id, dessine.Id, StringComparison.OrdinalIgnoreCase));
+        }
+
         // Résumé de ce qui se voit. Le dock ne se redessine que s'il change.
         public static string Signature(List<ElementDock> elements)
         {

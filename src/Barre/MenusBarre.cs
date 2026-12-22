@@ -60,7 +60,8 @@ namespace Design.Barre
         {
             var vk = Raccourci.Touches(raccourci);
             if (vk == null) { Journal.Erreur("Raccourci illisible : " + raccourci); return; }
-            if (cible != IntPtr.Zero && Win32.IsWindow(cible)) Win32.SetForegroundWindow(cible);
+            // Refusée, la touche irait à une autre application.
+            if (cible != IntPtr.Zero && Win32.IsWindow(cible) && !PremierPlan.Prendre(cible)) { Journal.Info("Premier plan : refusé, raccourci non envoyé"); return; }
             Win32.Touches(vk);
         }
 
@@ -68,7 +69,7 @@ namespace Design.Barre
         public sealed class Interrupteur { public Func<bool> Lire; public Action<bool> Ecrire; }
 
         // Réglages de Design proposés dans son sous-menu.
-        public sealed class Options { public Interrupteur Notifications, Copie, Raccourci, Demarrage; public string Touches = ""; }
+        public sealed class Options { public Interrupteur Notifications, Copie, Raccourci, Demarrage; public string Touches = ""; public RetourOrigine Origine; }
 
         static ElementMenu Case(string libelle, Interrupteur i) { return ElementMenu.Case(libelle, i.Lire(), delegate { i.Ecrire(!i.Lire()); }); }
 
@@ -91,6 +92,7 @@ namespace Design.Barre
                 sousMenuDesign.Add(Case(Langue.T("Ouvrir le lanceur avec ", "Open the launcher with ") + Langue.Touches(options.Touches), options.Raccourci));
                 sousMenuDesign.Add(Case(Langue.T("Lancer à l’ouverture de session", "Start when I sign in"), options.Demarrage));
                 sousMenuDesign.Add(ElementMenu.Separation());
+                if (options.Origine != null) sousMenuDesign.Add(options.Origine.Ligne());
             }
             sousMenuDesign.Add(ElementMenu.Ligne(Langue.T("Quitter Design", "Quit Design"), null, "\uE711", quitter));
             return new List<ElementMenu>
@@ -136,18 +138,24 @@ namespace Design.Barre
             return ElementMenu.Ligne(libelle, null, glyphe, delegate { Ouvrir(adresse); });
         }
 
-        // Menu d'un outil de la barre, ou null.
-        public static List<ElementMenu> ClicDroit(string cle, bool sonCoupe)
+        const int ETAT_LARGEUR = 180;   // un nom de sortie audio peut être très long
+        static ElementMenu Avec(ElementMenu e, string etat) { if (!string.IsNullOrEmpty(etat)) e.Detail = Pinceau.Tronquer(etat, Theme.Raccourci, ETAT_LARGEUR); return e; }
+
+        // Menu d'un outil de la barre, ou null. « etat » : la liaison du réseau, la sortie du son.
+        public static List<ElementMenu> ClicDroit(string cle, bool sonCoupe, Reglette volume = null, string etat = null)
         {
             switch (cle)
             {
                 case "reseau": return new List<ElementMenu> {
-                    Touches(Langue.T("Paramètres rapides", "Quick settings"), "Win+A", "\uE9E9"), Page(Langue.T("Réseaux disponibles", "Available networks"), "ms-availablenetworks:", "\uE701"), ElementMenu.Separation(),
+                    Touches(Langue.T("Paramètres rapides", "Quick settings"), "Win+A", "\uE9E9"), Avec(Page(Langue.T("Réseaux disponibles", "Available networks"), "ms-availablenetworks:", "\uE701"), etat), ElementMenu.Separation(),
                     Page(Langue.T("Paramètres réseau et Internet", "Network & internet settings"), "ms-settings:network", "\uE713"), Page(Langue.T("Mode Avion", "Airplane mode"), "ms-settings:network-airplanemode", "\uE709") };
-                case "volume": return new List<ElementMenu> {
+                case "volume":
+                    var son = new List<ElementMenu> {
                     ElementMenu.Ligne(sonCoupe ? Langue.T("Rétablir le son", "Unmute") : Langue.T("Couper le son", "Mute"), null, sonCoupe ? "\uE767" : "\uE74F", delegate { Win32.Touches(Win32.VK_VOLUME_MUET); }),
                     Touches(Langue.T("Mélangeur de volume", "Volume mixer"), "Win+Ctrl+V", "\uE9E9"), ElementMenu.Separation(),
-                    Page(Langue.T("Paramètres du son", "Sound settings"), "ms-settings:sound", "\uE713") };
+                    Avec(Page(Langue.T("Paramètres du son", "Sound settings"), "ms-settings:sound", "\uE713"), etat) };
+                    if (volume != null) son.Insert(1, ElementMenu.Curseur(Langue.T("Volume", "Volume"), volume));
+                    return son;
                 case "reglages": return new List<ElementMenu> {
                     Touches(Langue.T("Paramètres rapides", "Quick settings"), "Win+A", "\uE9E9"), Touches(Langue.T("Paramètres", "Settings"), "Win+I", "\uE713") };
                 case "heure": return new List<ElementMenu> {

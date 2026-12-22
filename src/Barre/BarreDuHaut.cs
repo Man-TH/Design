@@ -46,7 +46,9 @@ namespace Design.Barre
         public BarreDuHaut(ApplicationActive app, ZoneNotification zone) : base("Design.Barre", false, true)
         {
             this.app = app; this.zone = zone;
+            pastille = new Pastille(delegate { if (Visible) Redessiner(); });
             panneau = new PanneauNotification(zone);
+            menu.Voisin = MenuVoisin;
             // Les avis de Windows arrivent sur d'autres fils : on poste un message pour relire ici.
             Action signaler = delegate { Win32.PostMessage(Hwnd, MessageEtat, IntPtr.Zero, IntPtr.Zero); };
             son = new Son(signaler); son.Demarrer();
@@ -124,6 +126,7 @@ namespace Design.Barre
             p.Remplir(new RectF(0, Hauteur - 1, Largeur, Hauteur), Theme.VerreBord);
             float haut = (Theme.BarreHauteur - Theme.BmHauteur) / 2f;
             float x = Theme.BarreMarge;
+            if (pastille.Opacite > 0) p.RemplirArrondi(pastille.Place, Theme.BmRayon, Theme.Survol.Opacite(pastille.Opacite));
             foreach (var e in Gauche())
             {
                 if (e.Gras)
@@ -162,7 +165,9 @@ namespace Design.Barre
                 return;
             }
             if (e.Cle == ouvert) p.RemplirArrondi(boite, Theme.BmRayon, Theme.Ouvert);
-            else if (EstSurvolee(e.Cle)) p.RemplirArrondi(boite, Theme.BmRayon, Theme.Survol);
+            else if (EstAppuyee(e.Cle)) p.RemplirArrondi(boite, Theme.BmRayon, Theme.Survol);
+            if (e.Cle != null && e.Cle == surPastille) pastille.Recaler(boite);
+            if (e.Cle == CleVisee) p.ContourArrondi(boite, Theme.BmRayon, Theme.Accent, 2);
             if (e.Logo) DessinerLogo(p, x + Theme.BmMarge, haut + (Theme.BmHauteur - Theme.LogoTaille) / 2f);
             else if (e.Glyphe != null)
             {
@@ -179,7 +184,8 @@ namespace Design.Barre
             if (action != null)
                 DeclarerZone(cle, boite, delegate { action(boite); }, delegate
                 {
-                    var liste = MenusBarre.ClicDroit(cle, son.Muet);
+                    var liste = MenusBarre.ClicDroit(cle, son.Muet, son.Disponible ? CurseurVolume() : null,
+                        cle == "reseau" ? EtatReseau(reseau.Etat, reseau.Signal) : son.Disponible ? son.NomSortie : null);
                     if (liste != null) OuvrirMenu(cle, boite, liste);
                 }, e.Gras ? app.Fenetre : IntPtr.Zero);
         }
@@ -206,6 +212,7 @@ namespace Design.Barre
             if (ouvert == cle) { menu.Fermer(); return; }
             FermerTout();
             ouvert = cle; cibleMenu = app.Fenetre;
+            etiquette.Oublier();
             Redessiner();
             menu.Ouvrir(elements, X + (int)r.G, Y + Theme.BarreHauteur, Theme.MenuLargeurMin, Ferme);
         }
@@ -215,6 +222,7 @@ namespace Design.Barre
             if (ouvert == "notification") { panneau.Fermer(); return; }
             FermerTout();
             ouvert = "notification";
+            etiquette.Oublier();
             Redessiner();
             panneau.Ouvrir(X + (int)r.D, Y + Theme.BarreHauteur, Ferme);
         }
@@ -223,17 +231,88 @@ namespace Design.Barre
 
         void FermerTout() { menu.Fermer(); panneau.Fermer(); }
 
+        // ---------- survol : pastille et étiquette ----------
+
+        readonly Pastille pastille;
+        readonly Etiquette etiquette = new Etiquette();
+        string surPastille;
+
+        protected override void ViseeChange(string cle) { ViserOutil(cle); }
+        protected override void AppuiChange() { etiquette.Oublier(); Redessiner(); }
+
+        void ViserOutil(string cle)
+        {
+            var r = cle == null ? null : RectDeZone(cle);
+            surPastille = r.HasValue ? cle : null;
+            pastille.Viser(r);
+            var c = r.HasValue && ouvert == null ? EtiquetteDe(cle) : null;
+            if (c == null) etiquette.Retirer();
+            else etiquette.Demander(c, X + (int)Math.Round((r.Value.G + r.Value.D) / 2), Y + Theme.BarreHauteur + Theme.EtiquetteEcart);
+        }
+
+        Etiquette.Contenu EtiquetteDe(string cle)
+        {
+            switch (cle)
+            {
+                case "systeme": case "notification": return new Etiquette.Contenu { Titre = NomDeZone(cle) };
+                case "reseau": return new Etiquette.Contenu { Titre = NomDeZone(cle), Detail = EtatReseau(reseau.Etat, reseau.Signal) };
+                case "volume":
+                    return new Etiquette.Contenu { Titre = NomDeZone(cle), Detail = son.Disponible ? son.NomSortie : Langue.T("Aucune sortie audio", "No audio output"), Touches = "Win+Ctrl+V" };
+                case "reglages": return new Etiquette.Contenu { Titre = NomDeZone(cle), Touches = "Win+A" };
+                case "rechercher":
+                    var o = Options == null ? null : Options();
+                    return new Etiquette.Contenu { Titre = NomDeZone(cle), Touches = o != null && o.Raccourci != null && o.Raccourci.Lire() ? o.Touches : null };
+                case "heure":
+                    var t = DateTime.Now;
+                    string jour = t.ToString("D", Langue.Culture);
+                    return new Etiquette.Contenu { Titre = char.ToUpper(jour[0], Langue.Culture) + jour.Substring(1), Detail = Langue.T("Semaine ", "Week ") + Widgets.Calendrier.Semaine(t), Touches = "Win+N" };
+                default: return null;
+            }
+        }
+
+        public static string EtatReseau(Liaison l, int signal)
+        {
+            return l == Liaison.Aucune ? Langue.T("Non connecté", "Not connected") : l == Liaison.Filaire ? Langue.T("Câble Ethernet", "Ethernet cable")
+                : "Wi-Fi" + (signal < 0 ? "" : Langue.T(", signal ", ", signal ") + signal + " %");
+        }
+
         // Un menu est ouvert : survoler un autre titre l'ouvre à sa place.
         protected override void SurvolChange(string cle)
         {
             if (cle == "rechercher" && PreparerRecherche != null) PreparerRecherche();
+            ViserOutil(cle);
             if (ouvert == null || cle == null || cle == ouvert || !menu.Ouvert) return;
-            if (cle != "systeme" && cle != "app") return;
-            var r = RectDeZone(cle);
-            if (!r.HasValue) return;
-            foreach (var e in Gauche()) if (e.Cle == cle) { ouvert = null; e.Action(r.Value); return; }
-            foreach (var e in Droite()) if (e.Cle == cle) { ouvert = null; e.Action(r.Value); return; }
+            if (cle == "systeme" || cle == "app") Passer(cle);
         }
+
+        bool Passer(string cle)
+        {
+            var r = RectDeZone(cle);
+            if (!r.HasValue) return false;
+            foreach (var e in Gauche()) if (e.Cle == cle) { ouvert = null; e.Action(r.Value); return true; }
+            return false;
+        }
+
+        // Flèches gauche et droite dans un menu : le titre voisin s'ouvre, première ligne choisie.
+        void MenuVoisin(int pas)
+        {
+            string cle = ouvert == "systeme" ? "app" : ouvert == "app" ? "systeme" : null;
+            if (cle != null && Passer(cle)) menu.ChoisirPremiere();
+        }
+
+        Reglette CurseurVolume()
+        {
+            return new Reglette
+            {
+                Lire = delegate { return son.NiveauDirect; }, Ecrire = delegate(float v) { son.NiveauDirect = v; },
+                Dire = v => (int)Math.Round(v * 100) + " %", Glyphe = v => Son.Glyphe(true, v, son.Muet)
+            };
+        }
+
+        // Au clavier, on entre par les icônes de notification, comme avec la barre de Windows.
+        protected override string PremiereVisee { get { return "notification"; } }
+        protected override bool OuvreVersLeBas { get { return true; } }
+        protected override void ActionneeAuClavier() { if (menu.Ouvert) menu.ChoisirPremiere(); }
 
         internal override string NomLu { get { return Langue.T("Barre du haut", "Top bar"); } }
         internal override int RoleLu { get { return SurfaceLue.BARRE; } }
@@ -243,6 +322,7 @@ namespace Design.Barre
             switch (cle)
             {
                 case "systeme": return Langue.T("Menu système", "System menu");
+                case "app": return app.Nom;
                 case "notification": return Langue.T("Icônes de notification", "Notification icons");
                 case "reseau": return Langue.T("Réseau", "Network");
                 case "volume": return Langue.T("Volume", "Volume") + (!son.Disponible ? "" : son.Muet ? Langue.T(" : coupé", ": muted") : Langue.T(" : ", ": ") + (int)Math.Round(son.Niveau * 100f) + " %");
@@ -320,6 +400,7 @@ namespace Design.Barre
 
         public override void Dispose()
         {
+            Mouvement.Oublier(pastille); etiquette.Dispose();
             menu.Dispose(); boiteArret.Dispose(); panneau.Dispose(); son.Dispose(); lectureReseau.Dispose(); reseau.Dispose();
             base.Dispose();
         }

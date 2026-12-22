@@ -28,7 +28,13 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool SystemParametersInfo(int a, int p, ref R r, int w);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
-  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", EntryPoint = "IsWindowVisible")] static extern bool Montree(IntPtr h);
+  // Une surface de Design peut dormir, montrée à Windows mais sans un pixel : c'est elle qui dit si elle se voit.
+  public static bool IsWindowVisible(IntPtr h) {
+    var c = new System.Text.StringBuilder(64); IntPtr v;
+    if (!Montree(h)) return false; GetClassName(h, c, 64);
+    return c.ToString() != "Design.Surface" || SendMessageTimeout(h, cadre, new IntPtr(2), IntPtr.Zero, 2, 1000, out v) == IntPtr.Zero || (long)v != 0;
+  }
   [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
@@ -47,7 +53,17 @@ public static class W {
   public static int Pid(IntPtr h) { int p; GetWindowThreadProcessId(h, out p); return p; }
   public static string Proprietaire(IntPtr h) { int p; GetWindowThreadProcessId(h, out p); return System.Diagnostics.Process.GetProcessById(p).ProcessName; }
   public static IntPtr Explorateur() { IntPtr h = IntPtr.Zero; while ((h = FindWindowEx(IntPtr.Zero, h, "Shell_TrayWnd", null)) != IntPtr.Zero) if (Proprietaire(h) == "explorer") return h; return IntPtr.Zero; }
-  public static string Rect(IntPtr h) { R r; GetWindowRect(h, out r); return r.L + "," + r.T + "," + r.Ri + "," + r.B; }
+  // Rectangle dessiné : pendant un mouvement, une fenêtre de Design est plus grande que ce qu'elle montre.
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, int m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
+  static readonly int cadre = RegisterWindowMessage("Design.Diagnostic.Cadre");
+  static bool Dessine(IntPtr h, out R r) {
+    var c = new System.Text.StringBuilder(64); GetClassName(h, c, 64); IntPtr p, t;
+    if (c.ToString() != "Design.Surface" || SendMessageTimeout(h, cadre, IntPtr.Zero, IntPtr.Zero, 2, 1000, out p) == IntPtr.Zero
+        || SendMessageTimeout(h, cadre, new IntPtr(1), IntPtr.Zero, 2, 1000, out t) == IntPtr.Zero || (long)t == 0) return GetWindowRect(h, out r);
+    int o = (int)(long)p, d = (int)(long)t; r = new R(); r.L = (short)(o & 0xFFFF); r.T = (short)(o >> 16); r.Ri = r.L + (d & 0xFFFF); r.B = r.T + (d >> 16); return true;
+  }
+  public static string Rect(IntPtr h) { R r; Dessine(h, out r); return r.L + "," + r.T + "," + r.Ri + "," + r.B; }
   [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
   [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr StyleDe(IntPtr h, int i);
   public static long Style(IntPtr h) { return (long)StyleDe(h, -16); }
@@ -78,7 +94,9 @@ public static class W {
   // Touche réelle (appui puis relâche), par la même voie que le clavier.
   [StructLayout(LayoutKind.Explicit, Size = 40)] struct INK { [FieldOffset(0)] public int type; [FieldOffset(8)] public ushort vk; [FieldOffset(12)] public uint flags; }
   [DllImport("user32.dll")] static extern uint SendInput(uint n, INK[] e, int t);
-  public static void Combinaison(ushort a, ushort b) { var e = new INK[4]; for (int i = 0; i < 4; i++) e[i].type = 1; e[0].vk = a; e[1].vk = b; e[2].vk = b; e[2].flags = 2; e[3].vk = a; e[3].flags = 2; SendInput(4, e, 40); System.Threading.Thread.Sleep(300); }
+  static void Frapper(ushort vk, uint relache, int ms) { var e = new INK[1]; e[0].type = 1; e[0].vk = vk; e[0].flags = relache; SendInput(1, e, 40); System.Threading.Thread.Sleep(ms); }
+  // Tenue comme par une main : la première touche encore enfoncée quand la seconde agit.
+  public static void Combinaison(ushort a, ushort b) { Frapper(a, 0, 50); Frapper(b, 0, 70); Frapper(b, 2, 40); Frapper(a, 2, 300); }
   public static void Touche(ushort vk) { var e = new INK[2]; e[0].type = 1; e[0].vk = vk; e[1].type = 1; e[1].vk = vk; e[1].flags = 2; SendInput(2, e, 40); System.Threading.Thread.Sleep(150); }
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   // Glisser tenu : appui à la source, déplacement jusqu'au but, sans lâcher ; Lacher finit le geste.
@@ -142,7 +160,6 @@ public static class W {
       return n;
     }
   }
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   public static string ProcessusEtClasse(IntPtr h) { var c = new StringBuilder(128); GetClassName(h, c, 128); string p = "?"; try { p = Proprietaire(h); } catch { } return p + "/" + c; }
   // Points d'un rectangle de l'écran, relevés un sur quatre dans chaque sens ; et nombre de points qui diffèrent.
   public static int[] Points(int g, int h, int d, int b) {
@@ -299,6 +316,24 @@ function DockSurFond([string]$icones, [string]$fond) {
   $i = @($icones.Split(',') | ForEach-Object { [int]$_ }); $f = @($fond.Split(',') | ForEach-Object { [int]$_ })
   $i[0] -eq $f[0] -and $i[1] -eq $f[1] -and $i[2] -eq $f[2] -and $i[3] -eq [math]::Max($f[3], $basEcran)
 }
+# Applications du dock, d'après la dernière disposition notée au journal.
+function ApplicationsDuDock {
+  $l = DernierDe $journal 'Dock : disposition'
+  if ($l) { $l.Line -split ' \| ' | Where-Object { $_ -match '^(.+) \d+-\d+ \d+$' } | ForEach-Object { $_ -replace ' \d+-\d+ \d+$', '' } }
+}
+# Applications entrées dans le dock depuis le dernier repos sans que l'essai les ait lancées. La disposition se
+# note une fois le dock posé : on lui laisse deux secondes.
+$script:dockAuRepos = $null
+function IntrusDuDock {
+  if ($null -eq $script:dockAuRepos) { return }
+  $lancees = 'essai|Microsoft\.Paint|mspaint|Windows\.Photos|powershell|charmap|WindowsTerminal|Windows\.Explorer|\\Design\\'
+  $fin = (Get-Date).AddMilliseconds(2000)
+  do {
+    $neuves = @(ApplicationsDuDock | Where-Object { $script:dockAuRepos -notcontains $_ -and $_ -notmatch $lancees } | ForEach-Object { Split-Path $_ -Leaf })
+    if ($neuves.Count) { return $neuves }
+    Start-Sleep -Milliseconds 150
+  } while ((Get-Date) -lt $fin)
+}
 # Place du dock au repos. Il glisse pendant 450 ms quand son contenu change : on attend deux lectures
 # identiques à 150 ms d'écart.
 function FondAuRepos {
@@ -315,7 +350,11 @@ function FondAuRepos {
     $a = [W]::Rect($f); $ia = [W]::Rect($d); Start-Sleep -Milliseconds 150; $b = [W]::Rect($f); $ib = [W]::Rect($d)
     $repos = $a -eq $b -and $ia -eq $ib -and ($auto -or (DockSurFond $ib $b))
   } while (-not $repos -and (Get-Date) -lt $fin)
-  if (-not $repos) { Verifier $false "le dock revient au repos avant la visée (fond $b, icônes $ib)" }
+  if (-not $repos) {
+    $intrus = @(IntrusDuDock)
+    if ($intrus.Count) { Write-Host "Non jugé : section $script:sectionEnCours, « le dock revient au repos avant la visée » : $($intrus -join ', ') vient d'entrer dans le dock, hors de l'essai ; la fermer, puis rejouer."; $script:nonJuges++ }
+    else { Verifier $false "le dock revient au repos avant la visée (fond $b, icônes $ib)" }
+  } else { $script:dockAuRepos = @(ApplicationsDuDock) }
   $b.Split(',') | ForEach-Object { [int]$_ }
 }
 # Case d'un élément (gauche, droite, milieu), d'après la dernière disposition notée au journal.
@@ -446,7 +485,7 @@ New-Item -ItemType Directory -Force (Split-Path -Parent $reglages) | Out-Null
 $gardees = @(); if ($epinglesOrigine) { $gardees = @($epinglesOrigine -split "`r?`n" | Where-Object { $_ -and $_ -ne $PHOTOS -and $_ -ne $TERMINAL -and $_ -ne $PAINT }) }
 [IO.File]::WriteAllLines($epingles, [string[]]($gardees + $PAINT + $TERMINAL + $PHOTOS))
 # Dernier état du son noté par la barre, éventuellement depuis une marque du journal (lignes_journal.ps1).
-function Marque { @(Get-Content $journal -Encoding UTF8).Count }
+function Marque { @(LignesDe $journal).Count }
 function DernierEtat([int]$Depuis = 0) { $e = if ($Depuis -gt 0) { @(LignesDepuis $journal $Depuis | Select-String -Pattern 'État : son (\d+) %( coupé)?') | Select-Object -Last 1 } else { DernierDe $journal 'État : son (\d+) %( coupé)?' }; if ($e) { [pscustomobject]@{ Niveau = [int]$e.Matches[0].Groups[1].Value; Coupe = $e.Matches[0].Groups[2].Success } } }
 $origine = @{ etat = [W]::Etat(); zone = [W]::Zone() }
 "Origine : réglage $($origine.etat), zone de travail $($origine.zone)"
@@ -488,7 +527,7 @@ Verifier ([EcouteBarre]::Demarrer()) 'témoin des avis « TaskbarCreated » en p
 
 if (Section '1') {
 # 1. Lancement : place réservée, barre de Windows masquée, zone de notification prise.
-$debutJournal = if (Test-Path $journal) { (Get-Content $journal -Encoding UTF8).Count } else { 0 }
+$debutJournal = if (Test-Path $journal) { (LignesDe $journal).Count } else { 0 }
 # Pendant les premières secondes, on note quelle barre les applications trouvent en premier. Une fois les
 # icônes redemandées, ce doit être la nôtre. On attend jusqu'à 1,5 s après cette demande, 8 s au plus.
 $avisAvant = [EcouteBarre]::Recus
@@ -515,7 +554,7 @@ Verifier ($barre -ne [IntPtr]::Zero) 'la barre existe'
 Verifier ([W]::Rect($barre) -eq '0,0,1920,30') "la barre occupe le haut de l'écran ($([W]::Rect($barre)))"
 # Dock : hauteur = case + 2 marges ; bande réservée = hauteur + 2 écarts de 6.
 $case = 48
-if (Test-Path $reglages) { $l = Select-String -Path $reglages -Pattern '^dock\.taille=(\d+)' | Select-Object -First 1; if ($l) { $case = [int]$l.Matches[0].Groups[1].Value } }
+if (Test-Path $reglages) { $l = LignesDe $reglages | Select-String -Pattern '^dock\.taille=(\d+)' | Select-Object -First 1; if ($l) { $case = [int]$l.Matches[0].Groups[1].Value } }
 $hauteurDock = $case + 2 * [math]::Round(5 * $case / 48); $bas = 1080 - ($hauteurDock + 12)
 Verifier (Attendre { [W]::Zone() -eq "0,30,1920,$bas" }) "zone de travail entre la barre et le dock ($([W]::Zone()), attendu 0,30,1920,$bas)"
 $dock = Fenetre 'Design.Dock'
@@ -554,7 +593,7 @@ Verifier ($plusLongue -le 150) "question de place seule : la zone garde la tête
 if (Section '2') {
 # 2. La barre de Windows, remontrée de force, est recachée aussitôt. Cela ne doit pas redemander les icônes :
 # l'Explorateur la remontrerait, et on tournerait en boucle.
-$nAvant = (Get-Content $journal -Encoding UTF8).Count; $avisAvant = [EcouteBarre]::Recus
+$nAvant = (LignesDe $journal).Count; $avisAvant = [EcouteBarre]::Recus
 [W]::ShowWindow($explo, 8) | Out-Null
 Verifier (Attendre { -not [W]::IsWindowVisible($explo) } 1000) 'barre de Windows recachée après réapparition'
 Start-Sleep -Milliseconds 1500
@@ -596,7 +635,7 @@ Verifier (Attendre { [W]::IsWindowVisible($dock) } 2000) 'le dock revient après
 if (Section '5 bis') {
 # 5 bis. Fenêtre agrandie sans barre de titre : la barre et le dock restent. On vérifie d'abord que la fenêtre
 # d'essai est bien dans ce cas.
-$lignesAvant = (Get-Content $journal -Encoding UTF8).Count
+$lignesAvant = (LignesDe $journal).Count
 $f = OuvrirAgrandieSansTitre
 $st = [W]::Style($f.Handle); $rf = [W]::Rect($f.Handle)
 Verifier ([W]::IsZoomed($f.Handle) -and ($st -band 0x40000) -ne 0 -and ($st -band 0xC00000) -ne 0xC00000) "condition créée : agrandie, cadre redimensionnable, sans barre de titre (style $('{0:X8}' -f $st))"
@@ -633,7 +672,7 @@ foreach ($cle in @($outils.Keys | Where-Object { $_ -ne 'notification' } | Sort-
 }
 # Le dernier menu ouvert est celui du volume, dont la première ligne coupe le son. Refermé, il ne doit plus
 # réagir au clavier.
-$lignesAvant = (Get-Content $journal -Encoding UTF8).Count
+$lignesAvant = (LignesDe $journal).Count
 [W]::PostMessage($menuBarre, 0x100, [IntPtr]0x28, [IntPtr]::Zero) | Out-Null
 [W]::PostMessage($menuBarre, 0x100, [IntPtr]0x0D, [IntPtr]::Zero) | Out-Null
 Start-Sleep -Milliseconds 600
@@ -758,12 +797,12 @@ function ClicDroitFond([string]$quoi) {
 }
 $bord = Fenetre 'Design.DockBord'
 ClicDroitFond 'clic droit sur le fond du dock'
-Verifier (Attendre { [W]::IsWindowVisible((Fenetre 'Design.Menu')) } 2000) "clic droit sur le fond du dock : menu du dock (sous la souris : $([W]::Sous($xf, $yf)), fond $([W]::Rect($fondDock)) visible $([W]::IsWindowVisible($fondDock)), icônes $([W]::Rect($dock)) visible $([W]::IsWindowVisible($dock)) $([W]::Empilement($dock)), journal : $((Get-Content $journal -Encoding UTF8 | Select-Object -Last 3) -join ' / '))"
+Verifier (Attendre { [W]::IsWindowVisible((Fenetre 'Design.Menu')) } 2000) "clic droit sur le fond du dock : menu du dock (sous la souris : $([W]::Sous($xf, $yf)), fond $([W]::Rect($fondDock)) visible $([W]::IsWindowVisible($fondDock)), icônes $([W]::Rect($dock)) visible $([W]::IsWindowVisible($dock)) $([W]::Empilement($dock)), journal : $((LignesDe $journal | Select-Object -Last 3) -join ' / '))"
 if (-not [W]::IsWindowVisible((Fenetre 'Design.Menu'))) {
   [W]::PostMessage($dock, [W]::RegisterWindowMessage('Design.Dock.Diagnostic'), [IntPtr]::Zero, [IntPtr](($yf -shl 16) -bor $xf)) | Out-Null; Start-Sleep -Milliseconds 300
-  "Diagnostic : " + ((Get-Content $journal -Encoding UTF8 | Select-String 'Diagnostic dock' | Select-Object -Last 1).Line)
+  "Diagnostic : " + ((LignesDe $journal | Select-String 'Diagnostic dock' | Select-Object -Last 1).Line)
 }
-$nMasquage = (Get-Content $journal -Encoding UTF8).Count; $avisMasquage = [EcouteBarre]::Recus
+$nMasquage = (LignesDe $journal).Count; $avisMasquage = [EcouteBarre]::Recus
 ChoisirPremier
 Verifier (Attendre { [W]::Zone() -eq '0,30,1920,1080' } 3000) "masquage activé : les fenêtres agrandies vont jusqu'en bas ($([W]::Zone()))"
 # La place rendue nous a écartés un instant : la zone redemande les icônes et reste la première.
@@ -806,7 +845,7 @@ Verifier (-not [W]::IsWindowVisible($dock)) 'après le plein écran : le dock ma
 [W]::Aller(960, 500)
 # Une autre barre occupe déjà le bas de l'écran : le dock se place au-dessus, puis redescend quand elle part.
 $fv = New-Object System.Windows.Forms.Form
-$lignesAvant = (Get-Content $journal -Encoding UTF8).Count
+$lignesAvant = (LignesDe $journal).Count
 [W]::Voisine($fv.Handle, 20)
 Verifier (Attendre { [W]::Zone() -eq '0,30,1920,1060' } 2000) "barre voisine posée en bas ($([W]::Zone()))"
 # Zone de travail changée par un autre programme : les surfaces relisent l'écran.
@@ -851,11 +890,17 @@ $fp.Close(); $fp.Dispose()
 }
 if (Section '9') {
 # 9. Force du Wi-Fi, comparée à celle de netsh.
-$e = DernierDe $journal 'État : .*réseau (\w+)( (\d+) %)?'
-$netsh = (netsh wlan show interfaces) -join "`n"
+# Windows annonce un changement de signal avec quelques secondes de retard : la barre doit le rattraper.
+$vu = -1; $windows = 100
+$suivi = Attendre {
+  $script:e = DernierDe $journal 'État : .*réseau (\w+)( (\d+) %)?'
+  $script:netsh = (netsh wlan show interfaces) -join "`n"
+  if (-not ($script:e -and $script:e.Matches[0].Groups[1].Value -eq 'SansFil' -and $script:netsh -match 'Signal[^:\n]*:\s*(\d+)\s*%')) { return $false }
+  $script:windows = [int]$Matches[1]; $script:vu = if ($script:e.Matches[0].Groups[3].Success) { [int]$script:e.Matches[0].Groups[3].Value } else { -1 }
+  $script:vu -ge 0 -and [math]::Abs($script:vu - $script:windows) -le 10
+} 20000
 if ($e -and $e.Matches[0].Groups[1].Value -eq 'SansFil' -and $netsh -match 'Signal[^:\n]*:\s*(\d+)\s*%') {
-  $windows = [int]$Matches[1]; $vu = if ($e.Matches[0].Groups[3].Success) { [int]$e.Matches[0].Groups[3].Value } else { -1 }
-  Verifier ($vu -ge 0 -and [math]::Abs($vu - $windows) -le 10) "force du Wi-Fi montrée par la barre ($vu %) et donnée par Windows ($windows %)"
+  Verifier $suivi "force du Wi-Fi montrée par la barre ($vu %) et donnée par Windows ($windows %)"
 } else { 'Non vérifié : force du Wi-Fi (pas de connexion Wi-Fi)' }
 
 # Fenêtre de l'Explorateur sur un dossier d'essai, pour les parties 10 et 11.
@@ -884,6 +929,7 @@ function SourceSousLaSouris {
   if ([W]::RacineSous($xi, $yi) -ne $fe) { [W]::SetWindowPos($fe, [IntPtr](-1), 0, 0, 0, 0, 0x13) | Out-Null; [W]::SetWindowPos($fe, [IntPtr](-2), 0, 0, 0, 0, 0x13) | Out-Null; Start-Sleep -Milliseconds 300 }
   [W]::RacineSous($xi, $yi) -eq $fe
 }
+function VerifierSource { SourceSousLaSouris | Out-Null; Viser $xi $yi $fe 'le document d''essai est sous la souris' | Out-Null }
 # États de l'île depuis la ligne n du journal, pour expliquer un résultat inattendu.
 function IleDepuis([int]$n) { (LignesDepuis $journal $n | Where-Object { $_ -match ' (Capsule|Île) : ' } | ForEach-Object { $_.Substring(11) }) -join ' / ' }
 function JournalDepuis([int]$n) { (LignesDepuis $journal $n | ForEach-Object { $_.Substring(20) }) -join ' / ' }
@@ -997,10 +1043,10 @@ if ($fe -ne [IntPtr]::Zero) {
     $r = FondAuRepos
     $marge = [math]::Round(5 * $case / 48); $ym = [int](($r[1] + $r[3]) / 2)
     if ($photosAvant -eq 0) {
-      $n = (Get-Content $journal -Encoding UTF8).Count
+      $n = (LignesDe $journal).Count
       # Photos n'est pas forcément la dernière case : les applications ouvertes non épinglées la suivent.
       $cph = CaseDe $PHOTOS
-      Verifier (SourceSousLaSouris) 'le document d''essai est sous la souris'
+      VerifierSource
       if ($cph) { DeposerSurDock $xi $yi { $p = CaseDe $PHOTOS; if ($p) { $p.M } } $false $null | Out-Null }
       Verifier ($cph -and (Attendre { LignesDepuis $journal $n | Select-String ([regex]::Escape("Ouvert avec $PHOTOS : 1 document")) -Quiet } 5000)) "document lâché sur Photos : Windows l'active pour ce fichier (case de Photos : $(if ($cph) { $cph.M } else { 'absente' }) ; au point de dépôt : $(if ($cph) { [W]::ProcessusEtClasse([W]::RacineSous($cph.M, $ym)) }))"
       Verifier (Attendre { @(Get-Process Photos -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -match 'essai' }).Count -gt 0 } 20000) 'Photos montre le document'
@@ -1010,10 +1056,10 @@ if ($fe -ne [IntPtr]::Zero) {
     } else { 'Non vérifié : ouvrir avec Photos (Photos était déjà ouverte)' }
     # Terminal n'ouvre pas les images : le document s'épingle à côté de lui.
     $terminaux = @(Get-Process WindowsTerminal -ErrorAction SilentlyContinue).Count
-    $n = (Get-Content $journal -Encoding UTF8).Count
+    $n = (LignesDe $journal).Count
     $r = FondAuRepos
     $ctm = CaseDe $TERMINAL
-    Verifier (SourceSousLaSouris) 'le document d''essai est sous la souris'
+    VerifierSource
     if ($ctm) { DeposerSurDock $xi $yi { $p = CaseDe $TERMINAL; if ($p) { $p.M } } $true $null | Out-Null }
     Verifier (Attendre { (LignesDe $epingles) -contains $png } 3000) 'image lâchée sur Terminal, qui ne l''ouvre pas : épinglée à côté'
     Start-Sleep -Milliseconds 1500
@@ -1024,8 +1070,8 @@ if ($fe -ne [IntPtr]::Zero) {
     if ($ci) { [W]::Glisser($ci.M, $ym, 960, 500) }
     Verifier (Attendre { -not ((LignesDe $epingles) -contains $png) } 3000) 'image épinglée à côté de Terminal : retirée en la sortant'
     $r = FondAuRepos
-    Verifier (SourceSousLaSouris) 'le document d''essai est sous la souris'
-    $n = (Get-Content $journal -Encoding UTF8).Count
+    VerifierSource
+    $n = (LignesDe $journal).Count
     DeposerSurDock $xi $yi { (FondAuRepos)[2] - 2 } $true $null | Out-Null
     Verifier (Attendre { (LignesDe $epingles) -contains $png } 3000) "document lâché dans la marge du dock : épinglé (dock $([W]::Rect($fondDock)), lâché à $($r[2] - 2) ; journal : $(JournalDepuis $n))"
     # Les applications ouvertes non épinglées suivent : on lit sa case au journal.
@@ -1100,8 +1146,8 @@ if ($paintAvant -eq 0) {
     foreach ($h in FenetresPaint) { [W]::ShowWindow($h, 6) | Out-Null }
     Attendre { @(FenetresPaint | Where-Object { -not [W]::IsIconic($_) }).Count -eq 0 } 3000 | Out-Null
     $re = $element.Current.BoundingRectangle; $xi = [int]($re.X + $re.Width / 2); $yi = [int]($re.Y + $re.Height / 2)
-    Verifier (SourceSousLaSouris) 'le document d''essai est sous la souris'
-    $n = (Get-Content $journal -Encoding UTF8).Count
+    VerifierSource
+    $n = (LignesDe $journal).Count
     DeposerSurDock $xi $yi { $p = CaseDe $PAINT; if ($p) { $p.M } } $false {
       Verifier (Attendre { @(FenetresPaint | Where-Object { -not [W]::IsIconic($_) }).Count -gt 0 } 3000) 'document tenu sur Paint ouverte : sa fenêtre remonte'
     } | Out-Null
@@ -1168,7 +1214,7 @@ if ($cp -and $ct) {
   Verifier (Attendre { $o = Ordre; [array]::IndexOf($o, $PAINT) -lt [array]::IndexOf($o, $TERMINAL) } 3000) 'icône de Paint ramenée avant Terminal : l''ordre revient'
 } else { Verifier $false 'le dock note les places de Paint et de Terminal' }
 # Étirer le bord agrandit le dock et enregistre la taille ; on la remet ensuite.
-function TailleDock { $l = Select-String -Path $reglages -Pattern '^dock\.taille=(\d+)' | Select-Object -Last 1; if ($l) { [int]$l.Matches[0].Groups[1].Value } else { 48 } }
+function TailleDock { $l = LignesDe $reglages | Select-String -Pattern '^dock\.taille=(\d+)' | Select-Object -Last 1; if ($l) { [int]$l.Matches[0].Groups[1].Value } else { 48 } }
 $r = FondAuRepos; $ym = [int](($r[1] + $r[3]) / 2); $t0 = TailleDock
 [W]::Glisser($r[2] - 2, $ym, $r[2] + 160, $ym)
 Verifier (Attendre { (TailleDock) -gt $t0 } 3000) "bord du dock étiré : les icônes grandissent ($t0 → $(TailleDock))"
@@ -1190,6 +1236,28 @@ if ($l -match 'séparateur (\d+)') {
   [W]::Glisser($xs, $ym, $xs, $ym + 60)
   Verifier (Attendre { (TailleDock) -lt $t1 } 3000) "séparateur tiré vers le bas : les icônes rapetissent ($t1 → $(TailleDock))"
 } else { 'Non vérifié : séparateur du dock (aucune application ouverte hors des épingles)' }
+# Double-clic sur le bord : la taille d'origine, puis celle d'avant.
+$r = FondAuRepos; [W]::Glisser($r[2] - 2, [int](($r[1] + $r[3]) / 2), $r[2] + 90, [int](($r[1] + $r[3]) / 2))
+if (-not (Attendre { (TailleDock) -ne 48 } 1500)) { $r = FondAuRepos; [W]::Glisser($r[2] - 2, [int](($r[1] + $r[3]) / 2), $r[2] + 60, [int](($r[1] + $r[3]) / 2)); $null = Attendre { (TailleDock) -ne 48 } 1500 }
+$t0 = TailleDock; $r = FondAuRepos; Start-Sleep -Milliseconds 600
+[W]::Clic($r[2] - 2, [int](($r[1] + $r[3]) / 2)); [W]::Clic($r[2] - 2, [int](($r[1] + $r[3]) / 2))
+Verifier ($t0 -ne 48 -and (Attendre { (TailleDock) -eq 48 } 3000)) "double-clic sur le bord du dock : taille d'origine ($t0 → $(TailleDock))"
+$r = FondAuRepos; Start-Sleep -Milliseconds 600
+[W]::Clic($r[2] - 2, [int](($r[1] + $r[3]) / 2)); [W]::Clic($r[2] - 2, [int](($r[1] + $r[3]) / 2))
+Verifier (Attendre { (TailleDock) -eq $t0 } 3000) "second double-clic : la taille de l'utilisateur revient ($(TailleDock))"
+# Au clavier : Win+T entre dans le dock, Tab passe à la barre du haut, Échap rend la main.
+$null = FondAuRepos; $avant = [W]::GetForegroundWindow()
+[W]::Combinaison(0x5B, 0x54)
+Verifier (Attendre { [W]::GetForegroundWindow() -eq $dock } 2000) 'Win+T : le dock prend le clavier'
+[W]::Touche(0x27); [W]::Touche(0x09)
+Verifier (Attendre { [W]::GetForegroundWindow() -eq (Fenetre 'Design.Barre') } 2000) 'Tab : la barre du haut prend le clavier'
+[W]::Touche(0x1B)
+Verifier (Attendre { [W]::GetForegroundWindow() -eq $avant } 2000) "Échap : l'application d'avant reprend le clavier"
+[W]::Combinaison(0x5B, 0x42)
+Verifier (Attendre { [W]::GetForegroundWindow() -eq (Fenetre 'Design.Barre') } 2000) 'Win+B : la barre du haut prend le clavier'
+Verifier ([W]::RacineSous(960, 15) -eq (Fenetre 'Design.Capsule')) 'Win+B : l''île reste devant la barre'
+[W]::Touche(0x1B)
+$null = Attendre { [W]::GetForegroundWindow() -eq $avant } 2000
 
 }
 if (Section '11 ter') {
@@ -1332,13 +1400,13 @@ try {
   Verifier ([W]::GetForegroundWindow() -eq $fb.Handle) 'une autre fenêtre a le premier plan avant l''alerte'
   # Une fenêtre jamais montrée qui clignote ne paraît ni dans le dock ni dans l'île.
   $fc = New-Object System.Windows.Forms.Form; $fc.Text = 'Essai d''alerte cachée'; $fc.ShowInTaskbar = $true
-  $n = (Get-Content $journal -Encoding UTF8).Count
+  $n = (LignesDe $journal).Count
   [W]::Clignoter($fc.Handle, 3); Pomper 1000
   Verifier (-not (LignesDepuis $journal $n | Select-String "Dock : alerte de $([regex]::Escape($soi))|« $nomSoi » demande l'attention" -Quiet)) "fenêtre cachée qui clignote : ni le dock ni l'île ne l'annoncent ($(JournalDepuis $n))"
   $fc.Dispose()
   # Windows ne prévient pas toujours : on redemande, trois fois au plus, tant que le témoin n'a rien vu.
   for ($essai = 0; $essai -lt 3 -and $temoin.Derniere -ne $fa.Handle; $essai++) {
-  $n = (Get-Content $journal -Encoding UTF8).Count
+  $n = (LignesDe $journal).Count
   $f = RectDe $fondDock; $plusHaut = 9999
   [W]::Clignoter($fa.Handle, 3)
   $t = Get-Date
@@ -1353,7 +1421,7 @@ try {
   $temoin.Dispose()
   Verifier (Attendre { (DockSurFond ([W]::Rect($dock)) ([W]::Rect($fondDock))) } 3000) 'après l''alerte : le dock revient au repos'
   # La fenêtre au premier plan clignote : rien ne bondit.
-  $n = (Get-Content $journal -Encoding UTF8).Count
+  $n = (LignesDe $journal).Count
   [W]::Clignoter($fb.Handle, 2); Start-Sleep -Milliseconds 800
   Verifier (-not (LignesDepuis $journal $n | Select-String "Dock : alerte de $([regex]::Escape($soi))" -Quiet)) 'fenêtre déjà au premier plan qui clignote : aucune alerte'
 } finally { $fa.Close(); $fa.Dispose(); $fb.Close(); $fb.Dispose() }
@@ -1390,7 +1458,7 @@ function IleVide { $l = [W]::LargeurSombre($cx, $ySous); $l -ge 129 -and $l -le 
 # Attend que l'île soit vide. L'activité d'une autre application peut l'occuper : on lui laisse 10 s, puis le
 # contrôle est « non vérifié ».
 function AutreSurIle([int]$n) {
-  $lignes = @(Get-Content $journal -Encoding UTF8); $depuis = @(LignesDepuis $journal $n)
+  $lignes = @(LignesDe $journal); $depuis = @(LignesDepuis $journal $n)
   $etat = @($depuis | Where-Object { $_ -match ' Capsule : ' }) | Select-Object -Last 1
   # Rien de noté depuis le repère : l'île garde son état d'avant.
   if (-not $etat) { $etat = @($lignes | Where-Object { $_ -match ' Capsule : ' }) | Select-Object -Last 1 }
@@ -1472,13 +1540,17 @@ try { :ile do {
   [void](Devant $devant 400 600)
 
   # Sans rien en cours, l'île s'ouvre sur les activités ; Échap la ferme.
-  $n = (Get-Content $journal -Encoding UTF8).Count
+  $n = (LignesDe $journal).Count
   CliquerCapsule $cx $ySous
   VerifierIle (Attendre { $l = [W]::LargeurSombre($cx, $yOuverte); $l -ge 416 -and $l -le 424 } 3000) "clic : la capsule s'ouvre sur 420 px ($([W]::LargeurSombre($cx, $yOuverte)) px)"
   VerifierIle ([W]::GetForegroundWindow() -eq (Fenetre 'Design.Capsule')) 'capsule ouverte : elle a la main (Échap, clic ailleurs)'
   VerifierIle (Attendre { @(LignesDepuis $journal $n) -match 'Capsule : ouverte sur les activités \(' } 2000) "rien en cours : ouverte sur les activités ($(IleDepuis $n))"
-  # Il n'y a plus d'onglets sous l'île : on n'y voit que le fond blanc.
-  VerifierIle (Attendre { [W]::LargeurSombre($cx + 120, 4 + 112 + 28 - 12) -eq 0 } 2000) "île ouverte : aucun onglet sous la forme ($([W]::LargeurSombre($cx + 120, 4 + 112 + 28 - 12)) px sombres)"
+  # Il n'y a plus d'onglets sous l'île : on n'y voit que le fond blanc. La forme grandit avec le nombre
+  # d'activités, lu au journal : ce que le poste vient de recevoir s'y ajoute.
+  $listee = [string](@(LignesDepuis $journal $n | Where-Object { $_ -match 'Capsule : ouverte sur les activités \((.+)\)$' }) | Select-Object -Last 1)
+  $nbListees = if ($listee -match 'ouverte sur les activités \((.+)\)$' -and $Matches[1] -ne 'rien') { [Math]::Min(3, @($Matches[1] -split ', ').Count) } else { 1 }
+  $yDessous = 4 + [Math]::Min(168, 112 + ($nbListees - 1) * 40) + 28 - 12
+  VerifierIle (Attendre { [W]::LargeurSombre($cx + 120, $yDessous) -eq 0 } 2000) "île ouverte : aucun onglet sous la forme ($([W]::LargeurSombre($cx + 120, $yDessous)) px sombres à $yDessous, $nbListees activité(s))"
   VerifierIle (@(@(LignesDepuis $journal $n) -match 'minuteur').Count -eq 0) 'île ouverte : aucun minuteur'
   [W]::Touche(0x1B)
   IleRevientVide $n 3000 "Échap : capsule vide"
@@ -1496,7 +1568,7 @@ try { :ile do {
     VerifierIle ([W]::Differents($a, [W]::Points($cx + 92 - 30, 6, $cx + 92, 24)) -gt 0) 'égaliseur animé pendant la lecture'
     CliquerCapsule $cx $ySous
     VerifierIle (Attendre { $l = [W]::LargeurSombre($cx, $yOuverte); $l -ge 416 -and $l -le 424 } 3000) 'capsule ouverte sur la lecture'
-    $n = (Get-Content $journal -Encoding UTF8).Count
+    $n = (LignesDe $journal).Count
     CliquerCapsule ($cx + 210 - 18 - 108 + 32 + 6 + 16) $yOuverte
     VerifierIle (Attendre { @(LignesDepuis $journal $n) -match 'Médias : pause de « Essai de la capsule »' } 3000) 'pause depuis la capsule : Windows la rapporte'
     [W]::Touche(0x1B)
@@ -1514,7 +1586,7 @@ try { :ile do {
       $change = $false
       foreach ($ligne in 1, 2) {
         if ($change) { break }
-        $n = (Get-Content $journal -Encoding UTF8).Count
+        $n = (LignesDe $journal).Count
         [W]::Aller($cx, $ySous); Start-Sleep -Milliseconds 100
         if ([W]::RacineSous($cx, $ySous) -ne (Fenetre 'Design.Capsule')) { VerifierIle $false "clic droit sur l'île : elle est sous la souris ($([W]::Sous($cx, $ySous)))"; break }
         [W]::ClicDroit($cx, $ySous)
@@ -1531,7 +1603,7 @@ try { :ile do {
       VerifierIle $change '« Lecture sur » : une ligne du sous-menu montre l''autre session'
       CliquerCapsule $cx $ySous
       if (Attendre { $l = [W]::LargeurSombre($cx, $yOuverte); $l -ge 416 -and $l -le 424 } 3000) {
-        $n = (Get-Content $journal -Encoding UTF8).Count
+        $n = (LignesDe $journal).Count
         CliquerCapsule ($cx - 22) 74
         VerifierIle (Attendre { @(LignesDepuis $journal $n) -match 'Médias : position demandée 1:[23]\d' } 2000) 'clic au milieu de la piste : la moitié de la durée est demandée'
         [W]::Touche(0x1B)
@@ -1592,7 +1664,7 @@ try {
   IleRevientVide $n 3000 "île vide avant les activités"
 
   # Contenu marqué par un gestionnaire de mots de passe : ni lu, ni annoncé.
-  $n = (Get-Content $journal -Encoding UTF8).Count
+  $n = (LignesDe $journal).Count
   $secret = New-Object System.Windows.Forms.DataObject
   $secret.SetData([System.Windows.Forms.DataFormats]::UnicodeText, 'motdepasse-essai')
   $secret.SetData('ExcludeClipboardContentFromMonitorProcessing', (New-Object System.IO.MemoryStream (, [byte[]](0, 0, 0, 0))))
@@ -1600,7 +1672,7 @@ try {
   Verifier (@(@(LignesDepuis $journal $n) -match 'Île : copie').Count -eq 0) 'copie marquée « à ne pas surveiller » : rien annoncé'
   Verifier ([W]::LargeurSombre($cx, $ySous) -le 135) 'copie protégée : l''île reste vide'
 
-  $n = (Get-Content $journal -Encoding UTF8).Count
+  $n = (LignesDe $journal).Count
   [System.Windows.Forms.Clipboard]::SetText('Rendez-vous jeudi à 15 h')
   Verifier (Attendre { $l = [W]::LargeurSombre($cx, $ySous); $l -ge 181 -and $l -le 187 } 2000) "copie : île compacte, 184 px ($([W]::LargeurSombre($cx, $ySous)) px)"
   # Le journal note la copie sans son texte.
@@ -1618,11 +1690,11 @@ try {
     Verifier ([W]::Couleurs($cx + 186 - 80, 12, $cx + 186 - 12, 72, 61, 139, 255) -gt 300) 'bannière : vignette de la capture à droite'
     IleRevientVide $n 7000 'bannière de capture refermée après 5 s'
     # La capture reste dans les activités récentes, la copie non. Le clic du milieu l'oublie.
-    $n = (Get-Content $journal -Encoding UTF8).Count
+    $n = (LignesDe $journal).Count
     CliquerCapsule $cx $ySous
     Verifier (Attendre { @(LignesDepuis $journal $n) -match 'Capsule : ouverte sur les activités \(.*capture' } 3000) "île ouverte après la capture : la capture dans les récents ($(IleDepuis $n))"
     $ouverture = @(LignesDepuis $journal $n) -match 'Capsule : ouverte sur les activités' | Select-Object -Last 1
-    Verifier ($ouverture -notmatch 'copie') "récents : la copie n'y entre jamais ($ouverture)"
+    Verifier ($ouverture -and [string]$ouverture -notmatch 'copie') "récents : la copie n'y entre jamais ($ouverture)"
     # Une notification d'ailleurs peut être passée devant : on lit le genre.
     $premier = if ($ouverture -match 'activités \(([^,)]+)') { $Matches[1] } else { 'capture' }
     if ([W]::RacineSous($cx, 4 + 14 + 10) -eq (Fenetre 'Design.Capsule')) { [W]::ClicMilieu($cx, 4 + 14 + 10) } else { Verifier $false "première ligne des récents sous la souris ($([W]::Sous($cx, 4 + 14 + 10)))" }
@@ -1631,7 +1703,7 @@ try {
     IleRevientVide $n 3000 'récents refermés : île vide'
   } else { 'Non vérifié : bannière de capture (aucun dossier des captures)' }
 
-  $n = (Get-Content $journal -Encoding UTF8).Count
+  $n = (LignesDe $journal).Count
   [BarreEssai]::Progres($devant.Handle, 2, 40); Pomper 600
   Verifier (Attendre { $l = [W]::LargeurSombre($cx, $ySous); $l -ge 181 -and $l -le 187 } 3000) "progression dans la barre des tâches : île compacte, 184 px ($([W]::LargeurSombre($cx, $ySous)) px)"
   Verifier (@(@(LignesDepuis $journal $n) -match 'Île : progression de «').Count -ge 1) 'progression : annoncée avec le nom de l''application'
@@ -1646,7 +1718,7 @@ try {
   $notifPermise = (Get-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\$appPS" -Name Enabled -ErrorAction SilentlyContinue).Enabled -ne 0
   if (-not $notifPermise) { 'Non vérifié : notification d''application (notifications de Windows PowerShell coupées dans Windows)' }
   else {
-    $n = (Get-Content $journal -Encoding UTF8).Count
+    $n = (LignesDe $journal).Count
     $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
     $xml.LoadXml("<toast><visual><binding template='ToastGeneric'><text>Essai de l'île</text><text>Texte privé de l'essai</text></binding></visual></toast>")
     $toast = New-Object Windows.UI.Notifications.ToastNotification $xml; $toast.Tag = 'DesignEssai'; $toast.Group = 'DesignEssai'
@@ -1680,7 +1752,7 @@ function EtatIle { $l = DernierDe $journal ' Capsule : '; if ($l) { $l.Line -rep
 function PointMicro { [W]::Couleurs($cx + 44, $ySous - 6, $cx + 64, $ySous + 6, 0xFF, 0x9F, 0x0A) }
 # Ouvre l'île et clique la ligne du micro, dont le rang se lit au journal.
 function CliquerLigneMicro([string]$quoi) {
-  $n = (Get-Content $journal -Encoding UTF8).Count
+  $n = (LignesDe $journal).Count
   $null = CliquerCapsule $cx $ySous
   if (-not (Attendre { $l = [W]::LargeurSombre($cx, $yOuverte); $l -ge 416 -and $l -le 424 } 3000)) { Verifier $false "$quoi : l'île s'ouvre ($([W]::LargeurSombre($cx, $yOuverte)) px ; $(IleDepuis $n))"; return $false }
   $null = Attendre { @(LignesDepuis $journal $n) -match 'Capsule : ouverte sur les activités \(' } 2000
@@ -1713,7 +1785,7 @@ try {
     [W]::Aller($cx, 400); Pomper 400
     # État lu au journal, car Windows ne rend pas toujours le flou de la barre et la largeur se mesure alors
     # mal. On laisse 15 s à une notification de passer.
-    $n = (Get-Content $journal -Encoding UTF8).Count
+    $n = (LignesDe $journal).Count
     Verifier (Attendre { (EtatIle) -eq 'vide' } 15000) "micro libre : île au repos ($(EtatIle) ; $(IleDepuis $n))"
     Verifier ((PointMicro) -eq 0) "micro libre : aucun point orange ($(PointMicro) points)"
     $micro = Start-Process -FilePath $essais -ArgumentList '/micro', '90' -WindowStyle Hidden -PassThru
@@ -1732,7 +1804,7 @@ try {
       # On laisse passer l'annonce (2,2 s) avant le tour suivant.
       [W]::Aller($cx, 400); Pomper 600; $null = Attendre { (EtatIle) -eq 'vide' } 5000
     }
-    $n = (Get-Content $journal -Encoding UTF8).Count
+    $n = (LignesDe $journal).Count
     $micro.Kill(); $micro = $null
     Verifier (Attendre { @(LignesDepuis $journal $n) -match 'Île : micro libre' } 6000) "micro refermé : l'île le voit libre ($(IleDepuis $n))"
     Verifier (Attendre { (PointMicro) -eq 0 } 3000) "micro refermé : point orange éteint ($(PointMicro) points)"
@@ -1760,7 +1832,7 @@ function DureeOuverture($depuis) {
   $l = LignesDepuis $journal $depuis | Select-String 'Lanceur : ouvert, \d+ applications \((\d+) ms\)' | Select-Object -Last 1
   if ($l) { [int]$l.Matches[0].Groups[1].Value } else { -1 }
 }
-$n = (Get-Content $journal -Encoding UTF8).Count
+$n = (LignesDe $journal).Count
 Verifier (OuvrirLanceur) "clic sur « rechercher » de la barre : le lanceur s'ouvre"
 $ms = DureeOuverture $n
 Verifier ($ms -ge 0 -and $ms -le 100) "première ouverture du lanceur : immédiate ($ms ms, 100 au plus)"
@@ -1773,7 +1845,7 @@ Verifier ([W]::GetForegroundWindow() -eq $lanceur) 'lanceur ouvert : il a la mai
 [W]::Touche(0x1B)
 Verifier (Attendre { -not [W]::IsWindowVisible($lanceur) } 2000) 'Échap ferme le lanceur'
 # Seconde ouverture : catalogue et icônes en cache.
-$n = (Get-Content $journal -Encoding UTF8).Count
+$n = (LignesDe $journal).Count
 if (OuvrirLanceur) {
   $ms = DureeOuverture $n
   Verifier ($ms -ge 0 -and $ms -le 100) "seconde ouverture du lanceur : catalogue gardé ($ms ms, 100 au plus)"
@@ -1783,7 +1855,7 @@ if (OuvrirLanceur) {
 if ((FenetresPaint).Count -eq 0) {
   if (OuvrirLanceur) {
     foreach ($vk in 0x50, 0x41, 0x49, 0x4E, 0x54) { [W]::Touche([uint16]$vk) }
-    $n = (Get-Content $journal -Encoding UTF8).Count
+    $n = (LignesDe $journal).Count
     [W]::Touche(0x0D)
     Verifier (Attendre { (FenetresPaint).Count -ge 1 } 20000) 'recherche « paint » puis Entrée : Paint se lance'
     Verifier (LignesDepuis $journal $n | Select-String 'Lanceur : lancement de Microsoft.Paint' -Quiet) 'le lanceur a lancé Paint par son identifiant'
@@ -1803,7 +1875,7 @@ elseif (OuvrirLanceur) {
   if ($ty -gt $lh + 560) { "Non vérifié : dossier de l'accueil hors de la première page (case $case)" }
   else {
     function Dossier($motif, $depuis) { LignesDepuis $journal $depuis | Select-String $motif -SimpleMatch -Quiet }
-    $n = (Get-Content $journal -Encoding UTF8).Count
+    $n = (LignesDe $journal).Count
     [W]::Aller($tx, $ty); Start-Sleep -Milliseconds 150
     if (Viser $tx $ty $lanceur 'dossier de l''accueil') {
       [W]::Clic($tx, $ty)
@@ -1811,7 +1883,7 @@ elseif (OuvrirLanceur) {
       $bx = $lg + 60; $by = $lh + 92; [W]::Aller($bx, $by); Start-Sleep -Milliseconds 150; [W]::Clic($bx, $by)
       Verifier (Attendre { Dossier "dossier « $nomDossier » refermé" $n } 2000) 'clic sur le titre du dossier : retour à l''accueil'
       Verifier ([W]::IsWindowVisible($lanceur)) 'retour à l''accueil : le lanceur reste ouvert'
-      $n = (Get-Content $journal -Encoding UTF8).Count
+      $n = (LignesDe $journal).Count
       [W]::Aller($tx, $ty); Start-Sleep -Milliseconds 150; [W]::Clic($tx, $ty)
       Attendre { Dossier "dossier « $nomDossier » ouvert" $n } 2000 | Out-Null
       [W]::Touche(0x1B)
@@ -1988,6 +2060,16 @@ if ($sonFinal) {
 }
 
 "$script:reussis assertion(s) réussie(s), $script:echecs échec(s)"
+# Une fenêtre venue d'ailleurs pendant l'essai suffit à déplacer le dock ou à couvrir une cible : on la nomme.
+if ($script:echecs -gt 0) {
+  $vues = @{}; $avant = $null
+  foreach ($l in @(LignesDe $journal | Where-Object { $_ -match ' Dock : disposition \| ' -and [datetime]::ParseExact($_.Substring(0, 19), 'yyyy-MM-dd HH:mm:ss', $null) -ge $debutEssai })) {
+    $ids = @($l -split ' \| ' | Where-Object { $_ -match '^(.+) \d+-\d+ \d+$' } | ForEach-Object { $_ -replace ' \d+-\d+ \d+$', '' })
+    if ($null -ne $avant) { foreach ($i in $ids) { if ($avant -notcontains $i) { $vues[$i] = @($vues[$i]) + $l.Substring(11, 8) } } }
+    $avant = $ids
+  }
+  if ($vues.Count) { 'Entrées dans le dock pendant l''essai : ' + (($vues.Keys | ForEach-Object { "$(Split-Path $_ -Leaf) ($(($vues[$_] | Where-Object { $_ }) -join ', '))" }) -join ' ; ') }
+}
 if ([W]::Etrangers -gt 0) { "Souris déplacée par quelqu'un d'autre pendant l'essai, $([W]::Etrangers) fois (la dernière : $([W]::DernierEtranger))." }
 # Code 3 : une partie n'a pas pu être jugée, ou une autre main sur la souris a pu causer les échecs.
 if ($script:echecs -gt 0 -and [W]::Etrangers -gt 0) { exit 3 } elseif ($script:echecs -gt 0) { exit 1 } elseif ($script:nonJuges -gt 0) { exit 3 } else { exit 0 }

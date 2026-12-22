@@ -69,6 +69,10 @@ namespace Design.Essais
             Egal("App.Un,App.Deux," + @"C:\x\neuve.exe", string.Join(",", apres.ConvertAll(x => x.Id)), "première fenêtre fermée : l'application reste avant celles ouvertes après elle");
             var melee = ContenuDock.Ranger(new[] { E("Ouverte", false, ContenuDock.GAUCHE), E("P1", true, ContenuDock.PRINCIPALE), E("G1", true, ContenuDock.GAUCHE) });
             Egal("G1,P1,Ouverte", string.Join(",", melee.ConvertAll(e => e.Id)), "ordre unique : épingles de gauche, principales, puis non épinglées, quelle que soit leur section notée");
+            // Un changement de premier plan refait la liste sans changer l'image : le clic suivant doit encore la trouver.
+            var refaite = ContenuDock.Composer(pins, fen);
+            for (int k = 0; k < r.Count; k++) Egal(k, ContenuDock.Rang(refaite, r[k]), "liste refaite à l'identique : l'élément dessiné " + k + " reste cliquable");
+            Egal(-1, ContenuDock.Rang(refaite, new ElementDock { Id = "absent" }), "élément parti du dock : aucune place");
             Verifier(ContenuDock.Signature(r) != ContenuDock.Signature(ContenuDock.Composer(pins, fen.GetRange(0, 7))), "la signature change avec le nombre de fenêtres");
             var lignes = ContenuDock.Lignes(new[] { "# commentaire", "", " App.A ", "App.A", "B" });
             Verifier(lignes.Count == 2 && lignes[0] == "App.A" && lignes[1] == "B", "fichier des épingles : commentaires, vides et doubles ignorés");
@@ -181,6 +185,13 @@ namespace Design.Essais
             g.Suivre(400, 700, false, 1, 48);
             int k = 0; while (g.Avancer(400, 16) && k < 200) k++;
             Verifier(!g.Libre && g.X == 400, "centre : le curseur qui bouge pendant le glissement est rejoint");
+            // Un geste vif, puis la souris continue à 1 000 px/s : l'écart du saut se referme sans attendre qu'elle s'arrête.
+            var v = new CentreAgrandi(); float souris = 100; v.Suivre(souris, 0, true, 0, 48);
+            v.Suivre(souris + 60, souris, false, 1, 48); souris += 60;
+            float retard = 0;
+            for (int i = 1; i <= 50; i++) { v.Suivre(souris + 7, souris, false, 1, 48); souris += 7; v.Avancer(souris, 7); if (i == 29) retard = Math.Abs(souris - v.X); }
+            Verifier(retard < 6, "centre : 200 ms après un geste vif, " + retard + " px derrière une souris qui bouge encore");
+            Verifier(!v.Libre && v.X == souris, "centre : de nouveau collé à la souris sans qu'elle s'arrête");
         }
 
         static void Appartenance()

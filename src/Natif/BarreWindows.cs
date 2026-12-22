@@ -34,13 +34,13 @@ namespace Design.Natif
         int LireEtat(IntPtr barre)
         {
             var d = new Win32.APPBARDATA { cbSize = Marshal.SizeOf(typeof(Win32.APPBARDATA)), hWnd = barre };
-            return (int)(long)BarreReservee.Envoyer(Win32.ABM_GETSTATE, ref d);
+            return (int)(long)BarreReservee.Demander(Win32.ABM_GETSTATE, d);
         }
 
         void EcrireEtat(IntPtr barre, int etat)
         {
             var d = new Win32.APPBARDATA { cbSize = Marshal.SizeOf(typeof(Win32.APPBARDATA)), hWnd = barre, lParam = new IntPtr(etat) };
-            BarreReservee.Envoyer(Win32.ABM_SETSTATE, ref d);
+            BarreReservee.Demander(Win32.ABM_SETSTATE, d);
         }
 
         public void Masquer()

@@ -23,6 +23,8 @@ namespace Design.Dock
         internal override string NomLu { get { return Langue.T("Fenêtres ouvertes", "Open windows"); } }
         protected override string NomDeZone(string cle) { return cle == "fond" ? "" : cle[0] == 'x' ? Langue.T("Fermer la fenêtre", "Close window") : null; }
 
+        // L'aperçu paraît d'un coup : ses miniatures, dessinées par Windows, ne suivraient ni l'échelle ni la sortie.
+        protected override float EchelleDepart { get { return Apercu ? -1 : .88f; } }
         protected override float Rayon { get { return Apercu ? Theme.ApercuRayon : Theme.BulleRayon; } }
         protected override Couleur Fond { get { return Theme.BulleFond; } }
         protected override Couleur Bord { get { return Theme.BulleBord; } }
@@ -30,21 +32,55 @@ namespace Design.Dock
         protected override int OmbreDecalage { get { return 2; } }
         protected override int OmbreFlou { get { return 10; } }
 
+        // Le nom qui passe d'une icône à l'autre est déjà devant : le redire à Windows prendrait plusieurs images.
+        bool dejaDevant;
+        protected override bool ReleverEnRouvrant { get { return !dejaDevant; } }
+
+        // Le dock est au repos : le premier survol trouvera les fenêtres déjà montrées.
+        public void Preparer(int centreX, int bas) { Preparer(centreX - 60, bas - 30, 120, 30); }
+        protected override int MargeVerre { get { return 800; } }   // toute la largeur du dock
+
         // centreX : milieu de l'icône à l'écran ; bas : bord bas de la bulle (au-dessus du dock).
         public void MontrerNom(string texte, int centreX, int bas)
         {
             int l = (int)Math.Ceiling(Pinceau.Largeur(texte, Theme.Bulle)) + Theme.BulleMargeH * 2;
             int h = (int)Math.Ceiling(Pinceau.HauteurLigne(Theme.Bulle)) + Theme.BulleMargeV * 2;
+            // D'une icône à l'autre, la bulle glisse au lieu de sauter.
+            if (!Ouvert || Apercu) glisse.Arreter();
+            else if (texte != nom) { if (Mouvement.Permis) glisse.Decaler(centreVise - centreX); }
+            centreVise = centreX; basVise = bas;
             // Même nom : on déplace la bulle sans la redessiner.
-            if (Ouvert && !Apercu && texte == nom && l == Largeur && h == Hauteur) { DeplacerVolet(centreX - l / 2, bas - h); return; }
+            if (Ouvert && !Apercu && texte == nom && l == Largeur && h == Hauteur) { Suivre(); return; }
             Vider();
+            dejaDevant = Ouvert && !Apercu;
             Apercu = false; nom = texte; ApercuDe = null;
-            OuvrirVolet(centreX - l / 2, bas - h, l, h, null);
+            Ancre = new Win32.POINT { X = centreX, Y = bas };
+            Immobiliser(256, 24);
+            OuvrirVolet(centreX - l / 2 + (int)Math.Round(glisse.Ecart), bas - h, l, h, null);
         }
+
+        const float RAIDEUR = 45f;
+        Rattrapage glisse;
+        int centreVise, basVise;
+
+        void Suivre() { aPoser = false; DeplacerVolet(centreVise - Largeur / 2 + (int)Math.Round(glisse.Ecart), basVise - Hauteur); }
+
+        // Le dock fait avancer la bulle avec ses propres images : une seule pose par image. Vrai tant qu'elle glisse.
+        public bool Avancer(float ms)
+        {
+            if (glisse.AuRepos) return false;
+            bool encore = glisse.Avancer(ms, RAIDEUR);
+            if (Ouvert && !Apercu) aPoser = true;
+            return encore;
+        }
+        bool aPoser;
+        public void Reposer() { if (aPoser && Ouvert && !Apercu) Suivre(); aPoser = false; }
 
         public void MontrerApercu(string id, string texte, ImagePixels iconeApp, List<FenetreApp> liste, int centreX, int bas)
         {
             Vider();
+            Immobiliser(0, 0);
+            dejaDevant = false;
             Apercu = true; nom = texte; icone = iconeApp; ApercuDe = id;
             for (int i = 0; i < liste.Count && i < Theme.ApercuMax; i++) fenetres.Add(liste[i]);
             int n = fenetres.Count;

@@ -58,7 +58,10 @@ namespace Design.Lanceur
         bool chargement;   // ouvert avant que le catalogue et ses icônes soient lus
         bool sansIcones;   // noms lus, icônes de la première page encore en route
 
-        public PanneauLanceur() : base("Design.Lanceur") { }
+        readonly Pastille repere;     // fond de l'élément choisi, dans le repère du contenu
+        bool glisser;                 // choix changé aux flèches : le repère y glisse
+
+        public PanneauLanceur() : base("Design.Lanceur") { repere = new Pastille(delegate { if (Ouvert) Redessiner(); }); }
 
         internal override string NomLu { get { return Langue.T("Lanceur", "Launcher"); } }
         internal override string ValeurLue { get { return recherche; } }
@@ -87,7 +90,7 @@ namespace Design.Lanceur
             defilement = 0;
             var e = Win32.EcranPrincipal();
             int x = (e.Left + e.Right - Theme.LanceurL) / 2, y = e.Bottom - Theme.LanceurBas - Theme.LanceurH;
-            OuvrirVolet(x, y, Theme.LanceurL, Theme.LanceurH, delegate { generation++; entreeDue = false; Win32.KillTimer(Hwnd, new IntPtr(MINUTERIE_INDEX)); });
+            OuvrirVolet(x, y, Theme.LanceurL, Theme.LanceurH, delegate { generation++; entreeDue = false; Mouvement.Oublier(repere); repere.Poser(null); Win32.KillTimer(Hwnd, new IntPtr(MINUTERIE_INDEX)); });
             Journal.Info("Lanceur : ouvert, " + catalogue.Count + " applications (" + t.ElapsedMilliseconds + " ms)");
             LireFenetres();
             if (!frais) Preparer();
@@ -130,7 +133,7 @@ namespace Design.Lanceur
                     // Windows met environ 50 ms par icône, surtout à attendre : quatre fils vont trois fois plus vite.
                     Parallel.ForEach(new HashSet<string>(PremierePage(Recherche.Accueil(entrees), ICONES_PREPAREES)), new ParallelOptions { MaxDegreeOfParallelism = 4 }, id =>
                     {
-                        var i = Applications.Icone(id, Theme.TuileIcone);
+                        var i = Applications.IconeApart(id, Theme.TuileIcone);
                         lock (p.Icones) p.Icones[CleIcone(id, Theme.TuileIcone)] = i;
                     });
                     p.Entrees = entrees;
@@ -402,7 +405,7 @@ namespace Design.Lanceur
                 s = selection < 0 ? 0 : Recherche.Deplacer(selection, apps.Count, liste.Count, Theme.GrilleColonnes, vk);
             else return;
             clavier = true;
-            selection = s; suivreChoix = true; Redessiner();
+            selection = s; suivreChoix = true; glisser = true; Redessiner();
         }
 
         protected override void Molette(string cle, int delta)
@@ -491,7 +494,7 @@ namespace Design.Lanceur
             IntPtr fenetre = Hwnd;
             ThreadPool.QueueUserWorkItem(delegate
             {
-                var lue = Applications.Icone(id, taille);
+                var lue = Applications.IconeApart(id, taille);
                 bool premiere;
                 lock (iconesLues) { premiere = iconesLues.Count == 0; iconesLues[cle] = lue; }
                 // Un seul message pour toutes celles arrivées entre-temps.
@@ -588,6 +591,7 @@ namespace Design.Lanceur
                 else if (accueilVisible || apps.Count > 0)
                     Titre(p, -defilement, Langue.T("Applications", "Apps"), !accueilVisible ? null : chargement ? Langue.T("Chargement…", "Loading…") : catalogue.Count == 0 ? Langue.T("Indisponibles", "Unavailable") : Langue.T("De A à Z", "A to Z"));
             }
+            Reperer(p);
             Grille(p, apps);
             for (int i = 0; i < liste.Count; i++)
             {
@@ -598,6 +602,29 @@ namespace Design.Lanceur
                     Titre(p, haut - titre, e.Windows && indexEnCours && fichiers.Count == 0 ? Langue.T("Fichiers", "Files") : Rubrique(e), e.Windows && indexEnCours ? Langue.T("Recherche dans l’index…", "Searching the index…") : null);
                 if (haut < hauteurGrille && haut + Theme.LanceurLigneH > 0) LigneListe(p, e, apps.Count + i, haut);
             }
+        }
+
+        // Place d'un élément dans le contenu : tuile de la grille ou ligne de la liste.
+        RectF Boite(int i)
+        {
+            if (i >= apps.Count) return new RectF(Theme.TitreMarge - 10, hauts[i], Largeur - Theme.TitreMarge + 10, basChoix[i] - 2);
+            float colonne = (Largeur - Theme.GrilleMarge * 2) / (float)Theme.GrilleColonnes, x = Theme.GrilleMarge + (i % Theme.GrilleColonnes) * colonne;
+            return new RectF(x + 4, hauts[i], x + colonne - 4, basChoix[i]);
+        }
+
+        // Le repère glisse quand on se déplace aux flèches. Quand les résultats changent, il est posé d'un coup : il ne doit
+        // pas traverser une liste qui n'est plus la même.
+        void Reperer(Pinceau p)
+        {
+            RectF? r = selection < 0 || selection >= hauts.Length ? (RectF?)null : Boite(selection);
+            if (glisser && Ouvert && r.HasValue) repere.Viser(r);
+            else if (!r.HasValue || !repere.Vise(r.Value)) repere.Poser(r);
+            glisser = false;
+            if (repere.Opacite <= 0) return;
+            var b = repere.Place;
+            b = new RectF(b.G, b.H - defilement, b.D, b.B - defilement);
+            p.RemplirArrondi(b, 8, Theme.Ouvert.Opacite(repere.Opacite));
+            if (clavier) p.ContourArrondi(b, 8, Theme.Accent.Opacite(repere.Opacite), 1.5f);
         }
 
         // Diagnostic (« Essais.exe /planche-lanceur ») : peint le lanceur hors écran avec des fichiers
@@ -666,11 +693,10 @@ namespace Design.Lanceur
         // Une ligne : icône, nom, détail à droite.
         void LigneListe(Pinceau p, Ligne e, int indice, float y)
         {
-            var r = new RectF(Theme.TitreMarge - 10, y, Largeur - Theme.TitreMarge + 10, y + Theme.LanceurLigneH - 2);
+            var r = Boite(indice);
+            r = new RectF(r.G, y, r.D, y + r.B - r.H);
             string cle = Identite(indice);
-            bool choisie = indice == selection;
-            if (choisie || EstSurvolee(cle)) p.RemplirArrondi(r, 8, choisie ? Theme.Ouvert : Theme.Survol);
-            if (choisie && clavier) p.ContourArrondi(r, 8, Theme.Accent, 1.5f);
+            if (indice != selection && EstSurvolee(cle)) p.RemplirArrondi(r, 8, Theme.Survol);
             float t = Theme.LanceurLigneIcone, cy = (r.H + r.B) / 2, ix = r.G + 10;
             var boite = new RectF(ix, cy - t / 2, ix + t, cy + t / 2);
             var icone = e.Fichier ? Icone(e.Id, (int)t) : e.Icone != null ? Icone(e.Icone, (int)t) : null;
@@ -699,14 +725,13 @@ namespace Design.Lanceur
             float largeur = Largeur - Theme.GrilleMarge * 2, colonne = largeur / Theme.GrilleColonnes, rangee = LigneTuile();
             for (int i = 0; i < l.Count; i++)
             {
-                float x = Theme.GrilleMarge + (i % Theme.GrilleColonnes) * colonne, y = hauts[i] - defilement;
+                float y = hauts[i] - defilement;
                 if (y + rangee - Theme.GrilleEcart <= 0 || y >= hauteurGrille) continue;
-                var tuile = new RectF(x + 4, y, x + colonne - 4, y + rangee - Theme.GrilleEcart);
+                var tuile = Boite(i);
+                tuile = new RectF(tuile.G, y, tuile.D, y + tuile.B - tuile.H);
                 var e = l[i];
                 string cle = Identite(i);
-                bool choisie = i == selection;
-                if (choisie || EstSurvolee(cle)) p.RemplirArrondi(tuile, 8, choisie ? Theme.Ouvert : Theme.Survol);
-                if (choisie && clavier) p.ContourArrondi(tuile, 8, Theme.Accent, 1.5f);
+                if (i != selection && EstSurvolee(cle)) p.RemplirArrondi(tuile, 8, Theme.Survol);
                 float ix = (tuile.G + tuile.D - Theme.TuileIcone) / 2, iy = y + Theme.TuileMargeV;
                 // Partie visible d'une tuile coupée par le bord de la zone.
                 if (iy < hauteurGrille && iy + Theme.TuileIcone > 0)

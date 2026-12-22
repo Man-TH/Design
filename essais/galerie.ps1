@@ -64,7 +64,9 @@ function Place([string]$cle) { $l = @([G]::Cartes() | Where-Object { ($_ -split 
 function Galerie { [G]::FindWindow([NullString]::Value, 'Design.GalerieWidgets') }
 function Ouverte { $h = Galerie; $h -ne [IntPtr]::Zero -and [G]::IsWindowVisible($h) }
 function RectGalerie { $r = New-Object G+RECT; [void][G]::GetWindowRect((Galerie), [ref]$r); $r }
-function Lignes { @(Get-Content $journal -Encoding UTF8) }
+# Design écrit ce fichier pendant qu'on le lit : une lecture refusée se retente.
+function LignesDe([string]$f) { for ($i = 0; ; $i++) { try { return @(Get-Content $f -Encoding UTF8 -ErrorAction Stop) } catch { if ($i -ge 40) { throw }; Start-Sleep -Milliseconds 25 } } }
+function Lignes { @(LignesDe $journal) }
 # Différence entre deux listes de clés : « +cle » et « -cle ».
 function Ecart($avant, $apres) { @(@($apres | Where-Object { $avant -notcontains $_ } | ForEach-Object { "+$_" }) + @($avant | Where-Object { $apres -notcontains $_ } | ForEach-Object { "-$_" })) }
 
@@ -75,8 +77,8 @@ $curseur = [System.Windows.Forms.Cursor]::Position
 $ecran = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 try {
   # Design a pu être relancé juste avant : on attend que toutes les cartes soient là et ne bougent plus.
-  $voulues = @(@(Get-Content $reglages -Encoding UTF8 | Where-Object { $_.StartsWith('widgets.liste=') }) | ForEach-Object { $_.Substring(14) -split ',' } | Where-Object { $_ })
-  $affiches = -not (@(Get-Content $reglages -Encoding UTF8) -contains 'widgets.affiches=0')
+  $voulues = @(@(LignesDe $reglages | Where-Object { $_.StartsWith('widgets.liste=') }) | ForEach-Object { $_.Substring(14) -split ',' } | Where-Object { $_ })
+  $affiches = -not (@(LignesDe $reglages) -contains 'widgets.affiches=0')
   if (-not (Attendre { $a = [G]::Cartes(); Start-Sleep -Milliseconds 300; $b = [G]::Cartes(); ($a -join '|') -eq ($b -join '|') -and (-not $affiches -or @(Cles).Count -eq $voulues.Count) } 15000)) { "Non jugé : cartes du bureau pas encore posées ($((Cles) -join ',') pour $($voulues -join ','))"; exit 3 }
   $depart = Cles
   # Menu système, sous-menu « Design » (dernière ligne), troisième commande.

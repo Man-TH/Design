@@ -10,7 +10,7 @@ regles|src\Natif\ApplicationActive.cs|if (agrandie && (style & Win32.WS_THICKFRA
 regles|src\Natif\ApplicationActive.cs|if (agrandie && (style & Win32.WS_THICKFRAME) != 0)|if (agrandie)
 regles|src\Natif\ApplicationActive.cs|if (!montree \|\| nonEnvahissante) return false;|if (nonEnvahissante) return false;
 regles|src\Natif\ApplicationActive.cs|if (!montree \|\| nonEnvahissante) return false;|if (!montree) return false;
-integration|src\Natif\ApplicationActive.cs|EstPleinEcran(r, Win32.EcranPrincipal(), montree, Win32.IsZoomed(h), style,|EstPleinEcran(r, Win32.EcranPrincipal(), montree, false, style,
+integration|src\Natif\ApplicationActive.cs|EstPleinEcran(r, Win32.EcranPrincipal(), Win32.Montree(h), Win32.IsZoomed(h), style,|EstPleinEcran(r, Win32.EcranPrincipal(), Win32.Montree(h), false, style,
 regles|src\Barre\BarreDuHaut.cs|return msg == Win32.WM_DISPLAYCHANGE \|\| (msg|return (msg
 regles|src\Barre\BarreDuHaut.cs|(long)w == Win32.SPI_SETWORKAREA)|true)
 integration|src\Programme.cs|if (e.Equals(ecranVu) && z.Equals(zoneVue)) return;|
@@ -44,7 +44,7 @@ regles|src\Interface\Toile.cs|if (DistanceArrondi(x, y, dessous, rayonDessous) <
 regles|src\Interface\Toile.cs|return .5f * Erfc(d * k);|return .5f * Erfc(d / sigma);
 regles|src\Interface\Toile.cs|return x >= 0 ? r : 2 - r;|return r;
 regles|src\Interface\Menu.cs|i = ((i + pas) % n + n) % n;|i = (i + pas) % n;
-regles|src\Interface\Menu.cs|if (!e.Trait && !e.Titre && !e.Inactif) return i;|if (!e.Trait && !e.Titre) return i;
+regles|src\Interface\Menu.cs|if (elements[i].Choisissable) return i;|if (!elements[i].Trait && !elements[i].Titre) return i;
 regles|src\Natif\Chemins.cs|StringComparison.OrdinalIgnoreCase|StringComparison.Ordinal
 regles|src\Natif\DossiersConnus.cs|string ressource = Marshal.PtrToStringUni(d.NomTraduit);|string ressource = Marshal.PtrToStringUni(d.Nom);
 integration|src\Natif\BarreWindows.cs|if (barre != IntPtr.Zero && File.Exists(fichierEtat)) EcrireEtat(barre, LireOrigine());|
@@ -62,6 +62,15 @@ regles|src\Dock\ContenuDock.cs|cible = resultat.Find(e => !e.Epingle && string.E
 regles|src\Dock\ContenuDock.cs|if (sans[i].Epingle) (i < n ? gauche : principale).Add(sans[i].Id);|(i < n ? gauche : principale).Add(sans[i].Id);
 regles|src\Dock\ContenuDock.cs|if (i != s) (s >= 0 && i < s ? gauche : principale).Add(ids[i]);|if (i != s) (s >= 0 && i > s ? gauche : principale).Add(ids[i]);
 regles|src\Dock\ContenuDock.cs|: Math.Max(n, Math.Min(fin, rang));|: Math.Max(n, Math.Min(sans.Count, rang));
+regles|src\Dock\ContenuDock.cs|return elements.FindIndex(e => string.Equals(e.Id, dessine.Id, StringComparison.OrdinalIgnoreCase));|return elements.IndexOf(dessine);
+regles|src\Dock\DockFlottant.cs|return Math.Abs(dx) + Math.Abs(dy) > SEUIL_GLISSER && depuis > CLIC_VIF;|return Math.Abs(dx) + Math.Abs(dy) > SEUIL_GLISSER;
+regles|src\Dock\DockFlottant.cs|return Math.Abs(dx) + Math.Abs(dy) > SEUIL_GLISSER && depuis > CLIC_VIF;|return depuis > CLIC_VIF;
+regles|src\Dock\DockFlottant.cs|return Math.Abs(dx) + Math.Abs(dy) > SEUIL_GLISSER && depuis > CLIC_VIF;|return Math.Abs(dx + dy) > SEUIL_GLISSER && depuis > CLIC_VIF;
+regles|src\Interface\Toile.cs|for (; x + 1 < Largeur; x += 2) *(ulong*)(p + x) = 0;|for (; x + 1 < pas; x += 2) *(ulong*)(p + x) = 0;
+regles|src\Interface\Toile.cs|if (x < Largeur) p[x] = 0;|
+regles|src\Interface\Toile.cs|float s = Math.Max(0, Math.Min(cote + .998f, (p + .5f - debut) * cote / etendue + .5f));|float s = Math.Max(0, Math.Min(cote + .998f, (p + .5f - (float)Math.Round(debut)) * cote / etendue + .5f));
+regles|src\Interface\Toile.cs|float s = Math.Max(0, Math.Min(cote + .998f, (p + .5f - debut) * cote / etendue + .5f));|float s = Math.Max(0, Math.Min(cote + .998f, (p + .5f - debut) + .5f));
+regles|src\Interface\Toile.cs|if (clair < 256) v = (v & 0xFF000000) \| (Meler(0, v, clair) & 0x00FFFFFF);|
 regles|src\Dock\ContenuDock.cs|return point < separateur ? GAUCHE : PRINCIPALE;|return point > separateur ? GAUCHE : PRINCIPALE;
 regles|src\Dock\ContenuDock.cs|return Ordonner(visibles, id, visibles.FindAll(e => e.Epingle).Count, PRINCIPALE);|return Ordonner(visibles, id, 0, PRINCIPALE);
 integration|src\Dock\DockFlottant.cs|Enregistrer(ContenuDock.Ordonner(visibles, e.Id, rang, section));|Enregistrer(ContenuDock.Ordonner(visibles, e.Id, rang, ContenuDock.PRINCIPALE));
@@ -85,7 +94,7 @@ regles|src\Natif\Reseau.cs|c.Type == NetworkInterfaceType.Loopback \|\| c.Type =
 regles|src\Interface\Surface.cs|reste -= n * Win32.CRAN_MOLETTE;|
 regles|src\Barre\MenusBarre.cs|sonCoupe ? Langue.T("Rétablir le son", "Unmute") : Langue.T("Couper le son", "Mute")|Langue.T("Couper le son", "Mute")
 integration|src\Interface\Surface.cs|s.Molette(s.CleSous(Win32.BasMot(l) - s.X, Win32.HautMot(l) - s.Y), Win32.HautMot(w)); return IntPtr.Zero;|return IntPtr.Zero;
-integration|src\Interface\Surface.cs|s.ClicMilieu(s.CleSous(Win32.BasMot(l), Win32.HautMot(l))); return IntPtr.Zero;|return IntPtr.Zero;
+integration|src\Interface\Surface.cs|s.ClicMilieu(s.CleSous(s.DansX(Win32.BasMot(l)), s.DansY(Win32.HautMot(l)))); return IntPtr.Zero;|return IntPtr.Zero;
 integration|src\Barre\BarreDuHaut.cs|if (liste != null) OuvrirMenu(cle, boite, liste);|
 integration|src\Barre\BarreDuHaut.cs|if (son.Relire()) { Journal.Info(EtatTexte()); Redessiner(); }|son.Relire();
 integration|src\Interface\Menu.cs|DROITE = 0x27;\n            if (!Ouvert) return;|DROITE = 0x27;
@@ -135,9 +144,9 @@ integration|src\Dock\DockFlottant.cs|            if (im.Tete > m.Hauteur) p.Remp
 integration|src\Dock\DockFlottant.cs|presseIci ? .5f : 0f|0f
 integration|src\Dock\DockFlottant.cs|                if ((long)w == HSHELL_FLASH) Alerter(l);|
 integration|src\Dock\DockFlottant.cs|HAUTEUR_LANCEMENT = .625f|HAUTEUR_LANCEMENT = 0f
-integration|src\Dock\DockFlottant.cs|DUREE_MASQUER = 375f|DUREE_MASQUER = 1f
+integration|src\Dock\DockFlottant.cs|DUREE_MASQUER = 240f|DUREE_MASQUER = 1f
 integration|src\Dock\DockFlottant.cs|int fg = (int)Math.Floor(fondG2), fd = (int)Math.Ceiling(fondD2);|int fg = (int)Math.Floor(fondCibleG), fd = (int)Math.Ceiling(fondCibleD);
-integration|src\Dock\DockFlottant.cs|agrandissement = actif ? Theme.DockAgrandissement : 100;|agrandissement = Theme.DockAgrandissement;
+integration|src\Dock\DockFlottant.cs|agrandissement = BasculerTaux(agrandissement, actif);|agrandissement = BasculerTaux(agrandissement, true);
 integration|src\Dock\DockFlottant.cs|if (!xCase.TryGetValue(cle, out actuel) \|\| !Visible)|if (!xCase.TryGetValue(cle, out actuel) \|\| true)
 integration|src\Interface\Volet.cs|base("Design.Ombre", false, false, true)|base("Design.Ombre", false, false, false)
 regles|src\Capsule\Activites.cs|if (pleinEcran) { p.Etat = EtatCapsule.Cachee; return p; }|
@@ -221,7 +230,7 @@ regles|src\Capsule\FormesCapsule.cs|if (l > t * 1.5f) { l = t * 1.5f; h = l / k;
 regles|src\Natif\Son.cs|[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class EnumerateurAudio { }|[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class EnumerateurAudio { }\n    [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class EnumerateurAudioDouble { }
 regles|src\Interface\Surface.cs|plaque = Plaque.Creer(Win32.Titre(Hwnd) + ".Verre", auFond);|plaque = null;
 regles|src\Natif\Plaque.cs|g.CornerRadius = new Vector2(rayon, rayon);|g.CornerRadius = new Vector2(0, 0);
-regles|src\Interface\Surface.cs|if (plaque != null) plaque.Masquer();|
+regles|src\Interface\Surface.cs|if (plaque != null && !garderVerre) plaque.Masquer();|
 regles|src\Interface\Volet.cs|if (!ombre.Visible) ombre.AfficherSous(Dessous);|if (!ombre.Visible) ombre.Afficher(false);
 regles|src\Widgets\Notes.cs|if (s.Length == 0) continue;|
 regles|src\Widgets\Notes.cs|if (l.Count >= max) break;|
@@ -242,7 +251,7 @@ regles|src\Natif\Notifications.cs|rappel = delegate { Timer c = calme; if (c != 
 regles|src\Natif\Notifications.cs|if (statut == 0) abonnements.Add(abonnement);|if (statut == 0) RtlUnsubscribeWnfStateChangeNotification(abonnement);
 regles|src\Dock\BulleDock.cs|return new RectF(b.Right - t, y, b.Right, y + t);|return new RectF(b.Right - t, b.Top, b.Right, b.Top + t);
 regles|src\Dock\BulleDock.cs|y = Theme.ApercuMarge + Theme.ApercuLegende;|y = Theme.ApercuMarge;
-regles|src\Dock\DockFlottant.cs|DUREE_AGRANDIR = 300f|DUREE_AGRANDIR = 200f
+regles|src\Dock\DockFlottant.cs|DUREE_AGRANDIR = 160f|DUREE_AGRANDIR = 300f
 integration|src\Barre\MenusBarre.cs|afficherIle(!ileAffichee());|afficherIle(ileAffichee());
 integration|src\Capsule\SourcesIle.cs|if (Reglages.Entier("ile.notifications", 1) == 1) notifications.Demarrer();|{ }
 integration|src\Dock\DockFlottant.cs|Desarmer(MINUTERIE_QUITTE); surBulle = true; };|Desarmer(MINUTERIE_QUITTE); };
@@ -285,21 +294,21 @@ regles|src\Capsule\SourcesMachine.cs|int langue = (int)((long)hkl & 0xFFFF);|int
 regles|src\Capsule\DessinIle.cs|if (act.Erreur) return Theme.Rouge;|if (act.Erreur && act.Genre == Genre.Systeme) return Theme.Rouge;
 regles|src\Capsule\Activites.cs|case Genre.Progression: case Genre.Installation: return 2;|case Genre.Progression: return 2;
 regles|src\Capsule\SourcesIle.cs|case Genre.Installation: return "installation";|
-regles|src\Interface\Menu.cs|for (int k = debut; k < i; k++) if (l[k].AIcone) icone = true;|for (int k = debut; k < i; k++) if (l[k].Glyphe != null) icone = true;
-regles|src\Interface\Menu.cs|if (raccourci.EndsWith("++", StringComparison.Ordinal)) l.Add("+");|
-regles|src\Interface\Menu.cs|bool sel = (i == selection \|\| i == sousOuvert) && !e.Inactif;|bool sel = i == selection && !e.Inactif;
-regles|src\Interface\Menu.cs|var encre = e.Inactif ? Theme.Texte3 : Theme.Texte;|var encre = Theme.Texte;
-regles|src\Interface\Menu.cs|else if (e.ACocher) { if (e.Coche) p.Ecrire(COCHE|else if (e.ACocher) { p.Ecrire(COCHE
+regles|src\Interface\LignesMenu.cs|for (int k = debut; k < i; k++) if (l[k].AIcone) icone = true;|for (int k = debut; k < i; k++) if (l[k].Glyphe != null) icone = true;
+regles|src\Interface\LignesMenu.cs|if (raccourci.EndsWith("++", StringComparison.Ordinal)) l.Add("+");|
+regles|src\Interface\LignesMenu.cs|bool sel = (i == selection \|\| i == sousOuvert) && l[i].Choisissable;|bool sel = i == selection && l[i].Choisissable;
+regles|src\Interface\LignesMenu.cs|var encre = e.Inactif ? Theme.Texte3 : Theme.Texte;|var encre = Theme.Texte;
+regles|src\Interface\LignesMenu.cs|else if (e.ACocher) { if (e.Coche) p.Ecrire(COCHE|else if (e.ACocher) { p.Ecrire(COCHE
 regles|src\Interface\Menu.cs|if (enfant != null && enfant.Ouvert) { clavierDansEnfant = true;|if (enfant != null && enfant.Ouvert) { clavierDansEnfant = false;
-regles|src\Interface\Menu.cs|var racine = parent ?? this;|var racine = this;
-regles|src\Interface\Menu.cs|protected override void AvantFermeture() { FermerEnfant(); }|protected override void AvantFermeture() { }
-regles|src\Interface\Menu.cs|if (e.ADroite != null) w += Theme.ItemEcart + LargeurRaccourci(e.ADroite);|
-regles|src\Interface\Menu.cs|Inactif = elements == null \|\| elements.Count == 0 };|Inactif = elements == null };
+regles|src\Interface\Menu.cs|while (racine.parent != null) racine = racine.parent;|
+regles|src\Interface\Menu.cs|AvantFermeture() { FermerEnfant(); Mouvement|AvantFermeture() { Mouvement
+regles|src\Interface\LignesMenu.cs|if (e.ADroite != null) w += Theme.ItemEcart + LargeurRaccourci(e.ADroite);|
+regles|src\Interface\ElementMenu.cs|Inactif = elements == null \|\| elements.Count == 0 };|Inactif = elements == null };
 regles|src\Interface\Volet.cs|AvantFermeture();|
 regles|src\Interface\Menu.cs|int x = X + Largeur - Theme.SousMenuChevauchement;|int x = X + Largeur;
-regles|src\Interface\Menu.cs|Y + (int)Math.Round(ligne.H) - Theme.MenuMarge|Y + (int)Math.Round(ligne.H)
-regles|src\Interface\Menu.cs|var b = new RectF(x - l, cy - Theme.ToucheH / 2f, x, cy + Theme.ToucheH / 2f);|var b = new RectF(x - l, cy - Theme.ToucheH, x, cy + Theme.ToucheH);
-regles|src\Interface\Menu.cs|if (vk == GAUCHE \|\| vk == ECHAP) { FermerEnfant(); Redessiner(); return; }|if (vk == ECHAP \|\| vk == GAUCHE + 1000) { FermerEnfant(); Redessiner(); return; }
+regles|src\Interface\Menu.cs|Y + (int)Math.Round(ligne.H - defile) - Theme.MenuMarge|Y + (int)Math.Round(ligne.H - defile)
+regles|src\Interface\LignesMenu.cs|var b = new RectF(x - l, cy - Theme.ToucheH / 2f, x, cy + Theme.ToucheH / 2f);|var b = new RectF(x - l, cy - Theme.ToucheH, x, cy + Theme.ToucheH);
+regles|src\Interface\Menu.cs|if ((vk == GAUCHE \|\| vk == ECHAP) && !enfant.clavierDansEnfant|if (vk == ECHAP && !enfant.clavierDansEnfant
 regles|src\Capsule\SourcesIle.cs|if (octets < 1000) return octets + (octets > 1 ? Langue.T(" octets", " bytes") : Langue.T(" octet", " byte"));|
 regles|src\Capsule\SourcesIle.cs|while (u < unites.Length - 1 && Math.Round(v, v >= 10 ? 0 : 1) >= 1000)|while (u < unites.Length - 1 && v >= 1000)
 regles|src\Natif\Meteo.cs|is_day,precipitation_probability"|is_day"
@@ -329,7 +338,7 @@ regles|src\Widgets\Tableau.cs|r = droite ? ecran.Right - bord : bord - ecran.Lef
 regles|src\Widgets\Tableau.cs|bord = droite ? Math.Min(bord, i.Left) : Math.Max(bord, i.Right);|bord = droite ? Math.Max(bord, i.Left) : Math.Max(bord, i.Right);
 regles|src\Widgets\Tableau.cs|if (a.Count != b.Count) return false;|
 regles|src\Widgets\Tableau.cs|if (!a[i].Equals(b[i])) return false;|if (a[i].Left != b[i].Left) return false;
-integration|src\Widgets\Tableau.cs|icones = IconesBureau.Lire();|icones = new List<Win32.RECT>();
+integration|src\Widgets\Tableau.cs|{ icones = lues; Redisposer(true); }|icones = lues;
 regles|src\Widgets\DebitReseau.cs|public static string Debit(double octets) { return Bits(octets * 8); }|public static string Debit(double octets) { return Bits(octets); }
 regles|src\Widgets\DebitReseau.cs|b = Math.Max(0, b);|
 regles|src\Widgets\DebitReseau.cs|if (b >= 999.5e6)|if (b >= 1e9)
@@ -415,7 +424,7 @@ regles|src\Natif\VeilleRegistre.cs|new IntPtr(unchecked((int)racine))|new IntPtr
 regles|src\Natif\BannieresWindows.cs|delegate { Thread.Sleep(50); Balayer(); }|delegate { }
 regles|src\Natif\VeilleRegistre.cs|if (attente.Unregister(fin)) fin.WaitOne(2000);|GC.KeepAlive(fin);
 regles|src\Natif\VeilleRegistre.cs|public bool Active { get { return cle != IntPtr.Zero; } }|public bool Active { get { return true; } }
-regles|src\Interface\Menu.cs|new[] { Theme.MenuSelectionHaut, Theme.Accent }, new[] { 0f, 1f });|new[] { Theme.MenuSelectionHaut, new Couleur(0x3D, 0x8B, 0xFF, 1f) }, new[] { 0f, 1f });
+regles|src\Interface\LignesMenu.cs|var bas = danger ? Theme.Danger : Theme.Accent;|var bas = danger ? Theme.Danger : new Couleur(0x3D, 0x8B, 0xFF, 1f);
 regles|src\Capsule\FormesCapsule.cs|if (img == null) return null;|if (img == null) return Theme.CapsuleEgaliseur;
 regles|src\Interface\Theme.cs|reglageFond = Couleur.Entre(ReglageGris, b, .25f);|reglageFond = ReglageGris;
 # Arrêt, boîte d'arrêt au clavier, lecture à part, voie unique de lancement.
@@ -423,11 +432,11 @@ regles|src\Natif\Alimentation.cs|SHUTDOWN_POWEROFF \| (hybride ? SHUTDOWN_HYBRID
 regles|src\Natif\Alimentation.cs|return d \| (rouvrir ? SHUTDOWN_RESTARTAPPS : 0);|return d;
 regles|src\Natif\Alimentation.cs|if (choix == Arret.Redemarrer) d = SHUTDOWN_RESTART;|if (choix == Arret.Redemarrer) d = SHUTDOWN_RESTART \| (hybride ? SHUTDOWN_HYBRID : 0);
 regles|src\Natif\Alimentation.cs|else return 0;|else d = 0;
-regles|src\Barre\BoiteArret.cs|choisie = Math.Max(0, choisie - 1);|choisie = (choisie + 2) % Tuiles.Length;
-regles|src\Barre\BoiteArret.cs|choisie = (choisie + 1) % Tuiles.Length;|choisie = Math.Min(Tuiles.Length - 1, choisie + 1);
-regles|src\Barre\BoiteArret.cs|else if (vk == 0x27 \|\| vk == 0x09)|else if (vk == 0x27)
-regles|src\Barre\BoiteArret.cs|else if (vk == 0x20) { rouvrir = !rouvrir;|else if (vk == 0x20) { rouvrir = false;
-regles|src\Barre\BoiteArret.cs|choisie = 2; rouvrir = true;|choisie = 2;
+regles|src\Barre\BoiteArret.cs|if (vk == GAUCHE) return Math.Max(0, rang - 1);|if (vk == GAUCHE) return (rang + 2) % ROUVRIR;
+regles|src\Barre\BoiteArret.cs|return (rang + 1) % ROUVRIR;|return Math.Min(ROUVRIR - 1, rang + 1);
+regles|src\Barre\BoiteArret.cs|if (vk == TAB)|if (vk == TAB && maj)
+regles|src\Barre\BoiteArret.cs|Rouvrir = !Rouvrir; Redessiner();|Rouvrir = false; Redessiner();
+regles|src\Barre\BoiteArret.cs|            choisie = 2;\n|            choisie = 2; Rouvrir = true;\n
 regles|src\Barre\BoiteArret.cs|if (vk == 0x1B) Fermer();|if (vk == 0x1B) Choisir(Tuiles[choisie]);
 regles|src\Natif\LectureAPart.cs|if (fini) return;\n                if (enCours) { redemandee = true; return; }\n                if (calmeMs|if (fini) return;\n                if (enCours) { return; }\n                if (calmeMs
 regles|src\Natif\LectureAPart.cs|encore = redemandee && !fini;|encore = redemandee && fini;
@@ -542,7 +551,7 @@ regles|src\Interface\Cadence.cs|if (active \|\| fin) return;|if (active) return;
 regles|src\Natif\Outlook.cs|b.NonLus += x.NonLus;|b.NonLus = x.NonLus;
 regles|src\Natif\Outlook.cs|q.Recu.CompareTo(p.Recu)|p.Recu.CompareTo(q.Recu)
 regles|src\Natif\Outlook.cs|b.Derniers.RemoveRange(max, b.Derniers.Count - max)|b.Derniers.RemoveRange(max, 0)
-regles|src\Interface\Cadence.cs|if (fin) return;\n            fin = true;|fin = true;
+regles|src\Interface\Cadence.cs|if (fin) return;\n            Arreter();|Arreter();
 regles|src\Interface\Pinceau.cs|if (garderFin) return FinDeSaisie(t, p, largeur, d);|
 regles|src\Widgets\GalerieWidgets.cs|choix = Voisine(tuiles, choix, vk == 0x26 ? -1 : 1);|choix = 0;
 regles|src\Dock\DockFlottant.cs|cache = true; if (cadence != null) cadence.Arreter();|cache = true;
@@ -558,7 +567,7 @@ regles|src\Natif\AuDessus.cs|return deLaBarre && (styleEx & WS_EX_TOPMOST) != 0 
 regles|src\Natif\AuDessus.cs|Win32.SetWindowPos(h, active, 0, 0, 0, 0, Win32.SWP_NOMOVE \| Win32.SWP_NOSIZE \| Win32.SWP_NOACTIVATE);|
 regles|src\Natif\AuDessus.cs|if ((Style(active) & WS_EX_TOPMOST) == 0)|if (true)
 regles|src\Natif\AuDessus.cs|Win32.SetWindowPos(h, Win32.HWND_NOTOPMOST, 0, 0, 0, 0, Win32.SWP_NOMOVE \| Win32.SWP_NOSIZE \| Win32.SWP_NOACTIVATE);|
-integration|src\Programme.cs|BarreReservee.Revenir = zone.Reaffirmer;|BarreReservee.Revenir = null;
+integration|src\Programme.cs|BarreReservee.Revenir = zone.Revenir;|BarreReservee.Revenir = null;
 regles|src\Natif\DirectWrite.cs|foreach (var f in familles) if (presente(f)) return f;|foreach (var f in familles) if (presente(f)) break;
 regles|src\Natif\DirectWrite.cs|return existe;|return true;
 regles|src\Natif\IconesBureau.cs|if (progman != IntPtr.Zero && vueSous(progman) != IntPtr.Zero) return progman;|if (progman != IntPtr.Zero) return progman;
@@ -591,7 +600,7 @@ regles|src\Barre\RaccourciLanceur.cs|else if (touche != 0) return false;|
 regles|src\Barre\RaccourciLanceur.cs|(modificateurs & (ALT \| CTRL \| WIN)) != 0|modificateurs != 0
 regles|src\Barre\RaccourciLanceur.cs|if (Prendre(Choisi, true)) Reglages|Actif = true; if (Prendre(Choisi, true)) Reglages
 regles|src\Barre\RaccourciLanceur.cs|if (Actif) { UnregisterHotKey(fenetre, ID); Actif = false; }|Actif = false;
-regles|src\Barre\RaccourciLanceur.cs|if (!oui) { Reglages.Ecrire(CLE, "");|if (!oui) {
+regles|src\Barre\RaccourciLanceur.cs|Reglages.Ecrire(CLE, "");|
 regles|src\Barre\BarreDuHaut.cs|if (RaccourciAppele != null) RaccourciAppele();|
 regles|src\Barre\BarreDuHaut.cs|Marshal.PtrToStringUni(l) == "intl"|true
 regles|src\Barre\MenusBarre.cs|delegate { i.Ecrire(!i.Lire()); }|delegate { i.Ecrire(true); }
@@ -622,7 +631,7 @@ regles|src\Lanceur\PanneauLanceur.cs|if (!Ouvert) { i = Applications.Icone(id, t
 regles|src\Interface\Pinceau.cs|if (p.Famille != Theme.ICONES) NoterTexte(boite, t);|NoterTexte(boite, t);
 regles|src\Interface\Surface.cs|if (pinceau == null \|\| pinceau.Textes == null) Redessiner();|
 regles|src\Interface\Surface.cs|appuiDu = e.Clic;|appuiDu = null;
-regles|src\Interface\Menu.cs|elements[i].ACocher && elements[i].Coche ?|elements[i].ACocher ?
+regles|src\Interface\Menu.cs|e.ACocher && e.Coche ?|e.ACocher ?
 regles|src\Interface\Menu.cs|return selection < 0 ? null : "m" + selection;|return null;
 regles|src\Interface\Accessibilite.cs|if (n < 0 \|\| n > l.Count) throw new ArgumentException();|if (n < 0 \|\| n > l.Count) n = 1;
 regles|src\Interface\Theme.cs|new Couleur(r, v, b, plein ? 1f : a)|new Couleur(r, v, b, a)
@@ -644,3 +653,116 @@ regles|src\Lanceur\PanneauLanceur.cs|new Pinceau(vue, p, 0, origine)|new Pinceau
 regles|src\Interface\Pinceau.cs|r.H + dy, r.D + dx, r.B + dy|r.H, r.D + dx, r.B
 regles|src\Natif\Media.cs|if (r != null \|\| i == REPRISES \|\| !patienter(pause)) return r;|if (r != null \|\| i == 0 \|\| !patienter(pause)) return r;
 regles|src\Natif\Media.cs|\|\| !patienter(pause)) return r;|\|\| (!patienter(pause) && i > 99)) return r;
+regles|src\Interface\Mouvement.cs|return 3f * (float)Math.Pow(t, 2.0 / 3) - 2f * t;|return t * t;
+regles|src\Interface\Mouvement.cs|Vitesse = (Vitesse - omega * a * t) * f;|Vitesse = 0;
+regles|src\Interface\Mouvement.cs|Ecart = (Ecart + a * t) * f;|Ecart -= Ecart * omega * t;
+regles|src\Interface\Mouvement.cs|if (!Permis \|\| !Pret())|if (!Pret())
+regles|src\Interface\Presence.cs|if (!fantome.Prendre(volet)) return false;|if (!fantome.Prendre(volet) \|\| true) return false;
+regles|src\Interface\Presence.cs|if (s >= 1) { opacite = 0; Finir(); return false; }|if (s >= 1) return false;
+regles|src\Interface\Presence.cs|sort = false; reprise = opacite;|sort = false; reprise = 0;
+regles|src\Interface\Presence.cs|this.echelle = reprise > 0 \|\| surface > SURFACE_REDUITE ? 1 : echelle;|this.echelle = echelle;
+regles|src\Interface\Volet.cs|if (!Visible) PreparerEntree(x, y, l, h);|
+regles|src\Interface\Volet.cs|            presence.Animer();\n        }|        }
+regles|src\Interface\Toile.cs|float s = px + (x + .5f - px) / e - .5f;|float s = x + .5f;
+regles|src\Interface\Toile.cs|if (k < 256) v = Meler(0, v, k);|
+regles|src\Interface\Toile.cs|int debut = Math.Max(0, dx),|int debut = 0,
+regles|src\Interface\Menu.cs|bool aDroite = sousMenu.Left >= avant.X;|bool aDroite = true;
+regles|src\Interface\Menu.cs|return ici.Y >= haut && ici.Y <= bas;|return true;
+regles|src\Interface\Menu.cs|CompareOptions.IgnoreCase \| CompareOptions.IgnoreNonSpace|CompareOptions.IgnoreCase
+regles|src\Interface\Menu.cs|int i = (Math.Max(-1, selection) + k) % elements.Count;|int i = k - 1;
+regles|src\Interface\Menu.cs|float ecart = Math.Min(ECART_LIGNES, CASCADE_MAX / Math.Max(1, nombre));|float ecart = ECART_LIGNES;
+regles|src\Interface\Menu.cs|if (tiree >= 0) { Tirer(Win32.BasMot(l)); traite = true; }|
+regles|src\Interface\Menu.cs|if (parent == null && Voisin != null) Voisin(vk == DROITE ? 1 : -1); return;|return;
+regles|src\Interface\Menu.cs|(vk == DROITE ? 1 : -1) * r.Reglette.Pas|r.Reglette.Pas
+regles|src\Interface\LignesMenu.cs|return Math.Max(0, Math.Min(1, (x - piste.G)|return Math.Max(0, Math.Min(9, (x - piste.G)
+regles|src\Interface\LignesMenu.cs|if (e.Reglette != null) w += Theme.RegletteLargeurMin;|
+regles|src\Dock\BulleDock.cs|if (Mouvement.Permis) glisse.Decaler(centreVise - centreX);|
+regles|src\Dock\BulleDock.cs|if (!Ouvert \|\| Apercu) glisse.Arreter();\n            else if|if
+regles|src\Dock\BulleDock.cs|if (aPoser && Ouvert && !Apercu) Suivre();|if (aPoser && !Ouvert) Suivre();
+regles|src\Barre\BoiteArret.cs|if (choisie == SESSION \|\| choisie == ANNULER) Activer(); else|
+regles|src\Barre\BoiteArret.cs|else if (choisie == SESSION) Choisir(Arret.FermerSession);|
+regles|src\Barre\BoiteArret.cs|(maj ? nombre - 1 : 1)) % nombre|1) % nombre
+regles|src\Barre\BoiteArret.cs|return vk == BAS ? ROUVRIR : rang;|return rang;
+regles|src\Barre\PanneauNotification.cs|if (vk == TAB) return (rang + (maj ? nombre - 1 : 1)) % nombre;|if (vk == TAB) return (rang + 1) % nombre;
+regles|src\Barre\PanneauNotification.cs|return vise < 0 \|\| vise >= nombre ? rang : vise;|return Math.Max(0, Math.Min(nombre - 1, vise));
+regles|src\Barre\PanneauNotification.cs|vk == HAUT ? -PAR_LIGNE : PAR_LIGNE|vk == HAUT ? -1 : 1
+regles|src\Dock\MesuresDock.cs|while (m.Largeur > place && m.Case > CASE_PLANCHER)|while (m.Largeur > place && m.Case > Theme.DockCaseMin)
+regles|src\Dock\MesuresDock.cs|while (m.Largeur > place && m.Case > CASE_PLANCHER) m = Pour(m.Case - 1|while (m.Largeur > place && m.Case > CASE_PLANCHER + 1) m = Pour(m.Case - 2
+regles|src\Natif\LectureEnFile.cs|catch (Exception e) { Journal.Erreur("Lecture en file : " + e.Message); continue; }|catch (Exception e) { Journal.Erreur("Lecture en file : " + e.Message); return; }
+regles|src\Natif\LectureEnFile.cs|if (demandes.Count == 0) { enCours = false; return; }|if (demandes.Count == 0) return;
+regles|src\Natif\IconesApart.cs|if (attentes.TryGetValue(id, out l)) { l.Add(recevoir); return; }|if (attentes.TryGetValue(id, out l)) return;
+regles|src\Natif\IconesApart.cs|connues[lue.Key] = lue.Value;|
+regles|src\Natif\IconesApart.cs|if (lue.Value == null) continue;|
+regles|src\Natif\ApplicationActive.cs|{ n = NomAffiche(chemin, exe); noms[chemin] = n; }|n = NomAffiche(chemin, exe);
+regles|src\Barre\BoiteArret.cs|            choisie = 2;\n|
+regles|src\Barre\BoiteArret.cs|if (!Sauvegarde.Vider(1000))|if (!Sauvegarde.Vider(0))
+regles|src\Widgets\Fichiers.cs|Reglages.Ecrire("fichiers.onglet", k);|
+regles|src\Widgets\Fichiers.cs|Math.Max(0, Math.Min(Onglets.Length - 1, Reglages.Entier("fichiers.onglet", 0)))|Reglages.Entier("fichiers.onglet", 0)
+regles|src\Barre\RaccourciLanceur.cs|Reglages.Ecrire(CLE_GARDE, Choisi);|
+regles|src\Dock\DockFlottant.cs|return garde > 100 && garde <= 300 ? garde|return garde > 100 ? garde
+regles|src\Dock\DockFlottant.cs|if (!actif) { Reglages.Ecrire(GARDE, taux); return 100; }|if (!actif) return 100;
+regles|src\Natif\PremierPlan.cs|if (rang > 0) { reprendreDroit(); demander(); }|if (rang > 0) demander();
+regles|src\Natif\PremierPlan.cs|if (rang > 0) { reprendreDroit(); demander(); }|
+regles|src\Natif\PremierPlan.cs|if (!valable()) return ABANDON;|
+regles|src\Natif\PremierPlan.cs|return devant && depuisRamenee >= JUSTE_VENUE_MS;|return devant;
+regles|src\Natif\PremierPlan.cs|return devant && depuisRamenee >= JUSTE_VENUE_MS;|return depuisRamenee >= JUSTE_VENUE_MS;
+regles|src\Natif\BarreReservee.cs|if (Interlocked.Exchange(ref demandee, 1) == 1) return;|
+regles|src\Natif\BarreReservee.cs|FilBarres.Poster(delegate { Interlocked.Exchange(ref demandee, 0); Fixer(); });|FilBarres.Attendre(delegate { Interlocked.Exchange(ref demandee, 0); Fixer(); }, 2000);
+regles|src\Natif\BarreReservee.cs|if (Placee != null) Placee(place);|if (Placee == null) Placee(place);
+regles|src\Natif\FilBarres.cs|                PeekMessage(out m, IntPtr.Zero, 0, 0, PM_SANS_RETIRER|                if (r == 7) PeekMessage(out m, IntPtr.Zero, 0, 0, PM_SANS_RETIRER
+regles|src\Widgets\Carte.cs|if (!meme) Redessiner();|Redessiner();
+regles|src\Widgets\Carte.cs|if (x != X \|\| y != Y)|if (x != X \|\| y == Y)
+regles|src\Barre\MenusBarre.cs|!PremierPlan.Prendre(cible)|!Win32.SetForegroundWindow(cible)
+regles|src\Interface\VisiteClavier.cs|if ((windows & 0x8000) == 0) return Barre.Aucune;|
+regles|src\Interface\VisiteClavier.cs|if (((t \| b) & 0x8000) != 0) return (t & 0x8000) != 0 ? Barre.Dock : Barre.Haut;|
+regles|src\Interface\VisiteClavier.cs|l.Sort((a, b) => a.Rect.G.CompareTo(b.Rect.G));|
+regles|src\Interface\VisiteClavier.cs| && NomDeZone(z.Cle) != ""|
+regles|src\Interface\VisiteClavier.cs|if (OuvreVersLeBas) Actionner|Actionner
+regles|src\Interface\VisiteClavier.cs|ParClavier = true;|
+regles|src\Interface\VisiteClavier.cs|derniereVisee = interrompue ? visee : null;|derniereVisee = null;
+regles|src\Interface\Surface.cs|s.FinirVisite(true); s.Desactivee();|s.Desactivee();
+regles|src\RetourOrigine.cs|if (choix[i].Lire() != cibles[i]) choix[i].Poser(cibles[i]);|choix[i].Poser(cibles[i]);
+regles|src\RetourOrigine.cs|Reglages.Ecrire(cle, string.Join(ENTRE.ToString(), choix.ConvertAll(c => c.Lire())));|
+regles|src\RetourOrigine.cs|e.Inactif = !Possible;|
+regles|src\RetourOrigine.cs|Reprise ? versMiens : versOrigine|versOrigine
+regles|src\Interface\Surface.cs|appuiVu = !deux;|appuiVu = true;
+regles|src\Interface\Surface.cs|deux = appuiVu && t - appuiA <= GetDoubleClickTime() &&|deux = appuiVu &&
+integration|src\Dock\DockFlottant.cs|if (DoubleAppui(c.X, c.Y)) { BasculerTaille(); traite = true; break; }|
+integration|src\Programme.cs|if (b == VisiteClavier.Barre.Aucune) return false;|return false;
+integration|src\Programme.cs|Surface.Relier(barre, dock);|
+regles|src\Interface\Etiquette.cs|montree \|\| (dejaVue && depuis < SUITE)|montree
+regles|src\Interface\Etiquette.cs|gauche.Decaler(cible.G - r.Value.G); droite.Decaler(cible.D - r.Value.D);|
+regles|src\Interface\Etiquette.cs|if (opacite > 0)\n                {|if (opacite >= 0)\n                {
+regles|src\Dock\CentreAgrandi.cs|{ X += curseur - precedent; return; }|return;
+regles|src\Interface\Surface.cs|return dedans ? cadre :|return false ? cadre :
+regles|src\Interface\Surface.cs|int DansX(int x) { return posee.HasValue ? x + posee.Value.X - X : x; }|int DansX(int x) { return x; }
+regles|src\Interface\Surface.cs|X - cadre.Left) * 4)|0) * 4)
+regles|src\Dock\BulleDock.cs|dejaDevant = Ouvert && !Apercu;|dejaDevant = false;
+regles|src\Dock\BulleDock.cs|return !dejaDevant;|return false;
+regles|src\Natif\Applications.cs|if (!string.IsNullOrEmpty(n) && n != id) nomsLus[id] = n;|nomsLus[id] = n;
+regles|src\Natif\Applications.cs|if (!string.IsNullOrEmpty(n) && n != id) nomsLus[id] = n;|
+integration|src\Widgets\Tableau.cs|else Carte.DeplacerLot(lot);|
+regles|src\Widgets\Carte.cs|s.Add(p.Key.ombre); x.Add(p.Value.X - OmbreCarte.Marge); y.Add(p.Value.Y - OmbreCarte.Marge);|
+regles|src\Widgets\Tableau.cs|return maintenant - depuis < REPORT_MAX_MS;|return true;
+regles|src\Widgets\Tableau.cs|if (!enMouvement) { depuis = -1; return false; }|if (!enMouvement) return false;
+regles|src\Interface\Surface.cs|toile.Effacer(); PoserImage();|PoserImage();
+regles|src\Interface\Surface.cs|Reveiller(!ResteDevant(), Win32.HWND_TOPMOST)|Reveiller(false, Win32.HWND_TOPMOST)
+regles|src\Interface\Volet.cs|base.QuitterEcran(); ombre.QuitterEcran();|ombre.QuitterEcran();
+regles|src\Interface\Surface.cs|echelle >= 1 && (margeX > 0 \|\| margeY > 0) && cadre.Right|echelle >= 1 && cadre.Right
+regles|src\Dock\DockFlottant.cs|point * (1 + 2.5f * part) / 2f|point / 2f
+regles|src\Natif\Applications.cs|if (r != null \|\| essai == 3) return r;|if (r != null \|\| essai == 1) return r;
+integration|src\Programme.cs|barre.PasseeDevant = capsule.RemettreDevant;|
+# Menus plus longs que l’écran, états, repère du lanceur.
+regles|src\Interface\Etiquette.cs|haut.Decaler(cible.H - r.Value.H); bas.Decaler(cible.B - r.Value.B);|
+regles|src\Interface\Etiquette.cs|visee = r.HasValue; opacite = visee ? 1 : 0;|visee = r.HasValue;
+regles|src\Interface\Menu.cs|return Math.Min(total, Math.Max(place, FLECHE * 4));|return total;
+regles|src\Interface\Menu.cs|if (r.H - FLECHE < defile) defile = r.H - FLECHE;|if (r.H < defile) defile = r.H;
+regles|src\Interface\Menu.cs|if (defile < FLECHE) defile = 0; else if|if
+regles|src\Interface\Menu.cs|else if (r.B + FLECHE > defile + hauteur) defile = r.B + FLECHE - hauteur;|
+regles|src\Interface\Menu.cs|r = new RectF(r.G, Math.Max(r.H, hautVue), r.D, Math.Min(r.B, basVue));|
+regles|src\Interface\Menu.cs|var r = Decalee(lignes[i], dy + hautVue);|var r = lignes[i];
+regles|src\Interface\Menu.cs|if (total > Hauteur) defile = Devoiler(defile, entieres[i], Hauteur, total);|
+regles|src\Interface\Menu.cs|defile = 0; sens = 0; crans = 0;|sens = 0; crans = 0;
+regles|src\Interface\Menu.cs|Defiler(defile - n * 3 * LignesMenu.HauteurItem)|Defiler(defile + n * 3 * LignesMenu.HauteurItem)
+regles|src\Barre\MenusBarre.cs|e.Detail = Pinceau.Tronquer(etat, Theme.Raccourci, ETAT_LARGEUR);|e.Detail = etat;
+regles|src\Barre\MenusBarre.cs|if (!string.IsNullOrEmpty(etat)) e.Detail|e.Detail

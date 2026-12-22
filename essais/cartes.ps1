@@ -43,7 +43,9 @@ public static class K {
 [void][K]::SetProcessDPIAware()
 $echecs = 0; $reussis = 0
 function Verifier($c, [string]$quoi) { if ($c -is [array]) { throw "Verifier : condition à plusieurs valeurs : $quoi" }; $c = [bool]$c; if ($c) { $script:reussis++ } else { $script:echecs++; "ÉCHEC : $quoi" } }
-function Reglage([string]$cle) { $l = @(Get-Content $reglages -Encoding UTF8 | Where-Object { $_.StartsWith("$cle=") }); if ($l.Count) { $l[0].Substring($cle.Length + 1) } else { '' } }
+# Design écrit ce fichier pendant qu'on le lit : une lecture refusée se retente.
+function LignesDe([string]$f) { for ($i = 0; ; $i++) { try { return @(Get-Content $f -Encoding UTF8 -ErrorAction Stop) } catch { if ($i -ge 40) { throw }; Start-Sleep -Milliseconds 25 } } }
+function Reglage([string]$cle) { $l = @(LignesDe $reglages | Where-Object { $_.StartsWith("$cle=") }); if ($l.Count) { $l[0].Substring($cle.Length + 1) } else { '' } }
 function Rect([string]$cle) { $h = [K]::FindWindow([NullString]::Value, "Design.Widget.$cle"); $r = New-Object K+RECT; [void][K]::GetWindowRect($h, [ref]$r); $r }
 function Txt($r) { "$($r.L),$($r.T)-$($r.R),$($r.B)" }
 function Chevauchements {

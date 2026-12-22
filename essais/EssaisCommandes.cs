@@ -131,6 +131,11 @@ namespace Design.Essais
                 Arriver(p, noms, false);
                 Egal(2, tuiles(), "accueil : montré à l'arrivée des icônes, même si les noms n'ont pas changé");
 
+                int demandes = 0;
+                Verifier(Applications.Insister(() => ++demandes < 2 ? null : "icône", 1) == "icône" && demandes == 2, "icône refusée une fois par Windows : redemandée, puis gardée");
+                demandes = 0;
+                Verifier(Applications.Insister<string>(() => { demandes++; return null; }, 1) == null && demandes == 3, "icône introuvable : trois demandes, pas davantage");
+
                 // Une icône jamais vue se lit à part et arrive ensuite ; l'interface n'attend pas.
                 string notepad = Path.Combine(Environment.SystemDirectory, "notepad.exe");
                 Verifier(Appeler(p, "Icone", notepad, 48) == null, "icône inconnue, lanceur ouvert : l'interface ne l'attend pas");
@@ -180,6 +185,7 @@ namespace Design.Essais
                     Verifier(un.Actif && !deux.Actif, "raccourci : pris par Windows une seule fois, le second refusé");
                     un.Activer(false);
                     Verifier(!un.Actif && Reglages.Texte(RaccourciLanceur.CLE, "x") == "", "raccourci coupé : rendu, et noté");
+                    using (var relance = new RaccourciLanceur(a.Hwnd)) Egal("Ctrl+Alt+Maj+F11", relance.Choisi, "raccourci coupé : le choix personnel survit au redémarrage");
                     deux.Activer(true);
                     Verifier(deux.Actif && Reglages.Texte(RaccourciLanceur.CLE, "x") == "Ctrl+Alt+Maj+F11", "raccourci rendu : libre pour un autre, qui garde le choix de l'utilisateur");
                     un.Activer(true);

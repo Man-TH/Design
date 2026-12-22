@@ -13,6 +13,7 @@ namespace Design.Capsule
         public static readonly int MessageImage = Win32.RegisterWindowMessage("Design.Capsule.Image");
         static readonly int MessageEchec = Win32.RegisterWindowMessage("Design.Capsule.Echec");
         readonly Queue<KeyValuePair<string, string>> echecs = new Queue<KeyValuePair<string, string>>();
+        static readonly int MessageIcone = Win32.RegisterWindowMessage("Design.Capsule.Icone");
         static readonly int MessageMedia = Win32.RegisterWindowMessage("Design.Capsule.Media");
         const int MINUTERIE_SECONDE = 1, MINUTERIE_EGALISEUR = 2, MINUTERIE_PRESENTATION = 4;
         public const int EGALISEUR_MS = 80, LIGNES_MAX = 3;
@@ -62,6 +63,7 @@ namespace Design.Capsule
         {
             IntPtr fenetre = Hwnd;
             media = new Media(delegate { Win32.PostMessage(fenetre, MessageMedia, IntPtr.Zero, IntPtr.Zero); });
+            iconesSources = new IconesApart(delegate { Win32.PostMessage(fenetre, MessageIcone, IntPtr.Zero, IntPtr.Zero); }, id => Applications.IconeApart(id, Media.POCHETTE));
             sources = new SourcesIle(fenetre);
             sources.Change += delegate { Appliquer(); Redessiner(); };
             sources.Recue += n => { bannieres.Assurer(n.Identifiant); if (NotificationVue != null) NotificationVue(n); };
@@ -182,7 +184,9 @@ namespace Design.Capsule
                     string titre = s.Titre.Length > 0 ? " · " + s.Titre : "";
                     sources.Add(ElementMenu.Case(global::Design.Natif.Applications.Nom(s.Source) + titre + (s.EnLecture ? Langue.T(" · en lecture", " · playing") : ""), s.Cle == m.Cle, delegate { choisir(cle); }));
                 }
-                l.Add(ElementMenu.Sous(Langue.T("Lecture sur", "Playing on"), "\uE8D6", sources));
+                var sur = ElementMenu.Sous(Langue.T("Lecture sur", "Playing on"), "\uE8D6", sources);
+                if (!string.IsNullOrEmpty(m.Source)) sur.Detail = Pinceau.Tronquer(global::Design.Natif.Applications.Nom(m.Source), Theme.Raccourci, 120);
+                l.Add(sur);
             }
             if (m != null && m.Present)
             {
@@ -193,7 +197,9 @@ namespace Design.Capsule
             }
             if (recents > 0)
             {
-                l.Add(ElementMenu.Ligne(Langue.T("Activités récentes", "Recent activity"), recents.ToString(), "\uE81C", voirRecents));
+                var voir = ElementMenu.Ligne(Langue.T("Activités récentes", "Recent activity"), null, "\uE81C", voirRecents);
+                voir.Detail = recents.ToString();   // un nombre, pas une touche
+                l.Add(voir);
                 l.Add(ElementMenu.Ligne(Langue.T("Oublier les activités récentes", "Clear recent activity"), null, "\uE894", oublierRecents));
                 l.Add(ElementMenu.Separation());
             }
@@ -338,6 +344,7 @@ namespace Design.Capsule
             }
             if (msg == MessageImage) { cadence.Recu(); Image(); traite = true; return IntPtr.Zero; }
             if (msg == MessageMedia) { traite = true; MediaChange(); return IntPtr.Zero; }
+            if (msg == MessageIcone) { traite = true; if (iconesSources.Recevoir()) { Appliquer(); Redessiner(); } return IntPtr.Zero; }
             if (msg == MessageEchec) { traite = true; MontrerEchecs(); return IntPtr.Zero; }
             if (sources.Message(msg, w, lp)) { traite = true; return IntPtr.Zero; }
             if (msg == Win32.WM_TIMER)
@@ -377,8 +384,9 @@ namespace Design.Capsule
             if (m.Source != sourceIcone)
             {
                 sourceIcone = m.Source;
-                var i = string.IsNullOrEmpty(m.Source) ? null : Applications.Icone(m.Source, Media.POCHETTE);
-                iconeSource = i == null ? null : i.Reduite(Theme.CapsuleMini).Arrondie(Theme.CapsuleMiniRayon);
+                iconeSource = null;
+                string source = m.Source;
+                iconesSources.Demander(source, i => { if (source == sourceIcone) iconeSource = i.Reduite(Theme.CapsuleMini).Arrondie(Theme.CapsuleMiniRayon); });
             }
             Appliquer();
             Redessiner();
