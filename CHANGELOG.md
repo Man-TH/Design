@@ -2,6 +2,25 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## 1.3.1 (2026-12-22)
+
+- Fixed: a Logitech keyboard or mouse at rest can take over a second to answer. Design gave up too soon and kept showing an old
+  battery level.
+- Reading devices behind a wireless receiver takes under a second instead of five.
+- Fixed: an app Windows has no shortcut for, such as a portable app, could show an empty space in the dock. It now gets the icon and
+  the name of its program.
+- Fixed: Design could sometimes start without the space of the top bar being reserved, and maximised windows went under the bar until
+  Design was restarted.
+- Fixed: pressing Win+D after a click on the desktop could hide every widget.
+- Busiest apps always names the app using the most memory, even in the small widget.
+
+*Corrigé : un clavier ou une souris Logitech au repos peut mettre plus d'une seconde à répondre ; Design n'attendait pas assez et gardait
+une ancienne charge à l'écran. La lecture des appareils sans fil prend moins d'une seconde au lieu de cinq. Une application que Windows
+ne connaît pas, portable par exemple, a maintenant son icône et son nom dans le dock au lieu d'une case vide. La place de la barre du
+haut est toujours réservée au lancement : il arrivait que les fenêtres agrandies passent dessous jusqu'à la relance. Applications
+gourmandes nomme toujours l'application qui prend le plus de mémoire, même dans le petit widget.
+Win+D, après un clic sur le bureau, ne cache plus les widgets.*
+
 ## 1.3.0 (2026-12-22)
 
 - Widgets, menus, tooltips and the dock now leave their backgrounds, shadows and gauges to Windows composition. The dock resizes
@@ -14,6 +33,13 @@ Versions follow [semantic versioning](https://semver.org).
 - Files, Shortcuts, Countdowns and Devices use the whole card, however many items they have.
 - The live island takes on the colour of the album cover, and its content rises as it opens.
 - Busiest apps and Screen time show the names people know instead of file names.
+
+*Fonds, ombres et jauges sont confiés à la composition de Windows : le dock change de taille deux fois plus vite, les menus s'ouvrent plus
+tôt et Design prend moins de mémoire au repos. Les widgets s'éclairent sous la souris et ceux que cache une fenêtre cessent de se mettre à
+jour. La météo dit quand la pluie doit commencer ou s'arrêter. Appareils montre de plus grandes piles, dit laquelle recharger et date un
+relevé ancien ; la charge des appareils Logitech est corrigée. Bureaux montre des miniatures en pleine taille et une case « Nouveau », un
+rappel s'ajoute depuis sa carte, le petit calendrier montre la semaine. L'île active prend la couleur de la pochette. Applications
+gourmandes et Temps d'écran donnent le nom courant des applications.*
 
 ## 1.2.0 (2026-12-22)
 

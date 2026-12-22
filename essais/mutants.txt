@@ -362,7 +362,10 @@ regles|src\Widgets\Progression.cs|int decalage = ((int)new DateTime(jour.Year, 1
 regles|src\Widgets\CompteARebours.cs|for (int i = x.Length - 1; i >= 0; i--) x[i] = Math.Min(x[i], d - (x.Length - 1 - i) * ecart);|
 regles|src\Widgets\CompteARebours.cs|(float)(Math.Log(2 + jours[i]) / max)|(float)((2 + jours[i]) / Math.Exp(max))
 regles|src\Widgets\Palette.cs|l[i] = minimum + (somme|l[i] = (somme
-regles|src\Widgets\AppsGourmandes.cs|if (z.D - z.G >= z.B - z.H)|if (z.D - z.G < z.B - z.H)
+regles|src\Widgets\AppsGourmandes.cs|bool debout = z.D - z.G >= z.B - z.H;|bool debout = z.D - z.G < z.B - z.H;
+regles|src\Widgets\AppsGourmandes.cs|i + n < poids.Count && Etirement|i + n < 0 && Etirement
+regles|src\Widgets\AppsGourmandes.cs|c.G > zone.G + .5f ? c.G + e : c.G|c.G
+regles|src\Widgets\AppsGourmandes.cs|if (reste <= 0) { r.Add(z); break; }|if (reste < 0) { r.Add(z); break; }
 regles|src\Widgets\NotificationsDuJour.cs|TotalMinutes) <= 7.5)|TotalMinutes) <= 1)
 regles|src\Natif\Peripheriques.cs|if (n.Contains("casque") \|\| |if (
 regles|src\Widgets\Appareils.cs|pourcent < 20 ? Theme.Jaune|pourcent <= 20 ? Theme.Jaune
@@ -779,3 +782,20 @@ regles|src\Widgets\MeteoDuJour.cs|for (int i = 1; i < heures.Count && i < pluies
 regles|src\Widgets\Appareils.cs|if (a.Pourcent < FAIBLE) return|if (a.Pourcent <= FAIBLE) return
 regles|src\Widgets\Bureaux.cs|((h - (r - 1) * ECART) / r - LEGENDE) * 16 / 9|((h - (r - 1) * ECART) / r) * 16 / 9
 regles|src\Natif\Applications.cs|n.Length > 4 && n.EndsWith(".exe"|n.EndsWith(".exe"
+regles|src\Natif\DialogueLogitech.cs|ATTENTE_MS = 2500;|ATTENTE_MS = 400;
+regles|src\Natif\DialogueLogitech.cs|if (courts != null) voies.Add(|if (courts == null) voies.Add(
+regles|src\Natif\DialogueLogitech.cs|if (n < 7 \|\| b[1] != idx) continue;|if (n < 7) continue;
+regles|src\Natif\DialogueLogitech.cs|b[3] == fonction && (b[4] & 0x0F) == numero) return null;|b[3] == fonction) return null;
+regles|src\Natif\DialogueLogitech.cs|b[2] == fonction && (b[3] & 0x0F) == numero) return b;|b[2] == fonction) return b;
+regles|src\Natif\DialogueLogitech.cs|return (byte)(8 + (tour & 7));|return (byte)(8 + (tour & 4));
+regles|src\Natif\Logitech.cs|"&col[0-9a-f]+\|&[0-9a-f]{4}(?=#\{)"|"&col[0-9a-f]+"
+regles|src\Natif\Logitech.cs|"&col[0-9a-f]+\|&[0-9a-f]{4}(?=#\{)"|"&col.*"
+regles|src\Natif\SuiviAppareils.cs|return !dejaReprise && l != null|return l != null
+regles|src\Natif\SuiviAppareils.cs|l.Exists(p => p.Releve.HasValue);|l.Count > 0;
+regles|src\Natif\Applications.cs|Element(id) ?? Element(Executable(id));|Element(id);
+regles|src\Natif\Applications.cs|string exe = EstChemin(id) ? id : Executable(id);|string exe = EstChemin(id) ? id : null;
+regles|src\Natif\BarreReservee.cs|if (Interceptee == null \|\| !Interceptee()) return r;|if (message >= 0) return r;
+regles|src\Natif\BarreReservee.cs|const int REPRISES = 5;|const int REPRISES = 50;
+regles|src\Natif\ZoneNotification.cs|if (taille < 8) return false;|
+regles|src\Natif\ZoneNotification.cs|return pid == NotreProcessus;|return pid != 0;
+integration|src\Programme.cs|app.BureauReordonne += widgets.OrdreChange;|

@@ -271,6 +271,12 @@ namespace Design.Essais
             Verifier(sommes && bornes, "réduction d'image : poids de somme 1, pixels source dans l'image");
             var identite = Pinceau.Poids(40, 40);
             Verifier(identite[17].Count == 1 && identite[17][0].Key == 17, "même taille : pixel pour pixel");
+            // Identifiant que Windows ne connaît pas : l'exécutable vu avec la fenêtre donne l'icône et le nom.
+            const string inconnue = "Essai.Portable.Inconnue"; string blocNotes = System.IO.Path.Combine(Environment.SystemDirectory, "notepad.exe");
+            Verifier(Applications.Icone(inconnue, 48) == null && Applications.Nom(inconnue) == inconnue, "application inconnue de Windows, jamais vue : ni icône ni nom");
+            Applications.Retenir(inconnue, blocNotes);
+            Verifier(Applications.Icone(inconnue, 48) != null, "application inconnue de Windows : l'icône de son exécutable");
+            Egal(Applications.Nom(blocNotes), Applications.Nom(inconnue), "application inconnue de Windows : le nom de son exécutable");
             var icone = Applications.Icone(Applications.EXPLORATEUR, Theme.DockIconeSource);
             Verifier(icone != null && icone.Largeur == Theme.DockIconeSource && ImagePixels.EstPremultiplie(icone.Pixels), "icône réelle de l'Explorateur lue en " + Theme.DockIconeSource + " px, prémultipliée");
         }

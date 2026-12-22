@@ -9,6 +9,7 @@ $racine = Split-Path -Parent $PSScriptRoot
 $sortie = Join-Path $racine 'sortie'; $journal = Join-Path $sortie 'donnees\journal.txt'; $epingles = Join-Path $sortie 'donnees\dock.txt'
 . (Join-Path $PSScriptRoot 'lignes_journal.ps1')
 . (Join-Path $PSScriptRoot 'fenetre_etrangere.ps1')
+ExigerEcran
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System; using System.Runtime.InteropServices; using System.Text;
@@ -67,7 +68,7 @@ public static class C {
 '@
 [void][C]::SetProcessDPIAware()
 $echecs = 0; $reussis = 0; $nonJuge = $false
-function Verifier($c, [string]$quoi) { if ($c -is [array]) { throw "Verifier : condition à plusieurs valeurs : $quoi" }; $c = [bool]$c; if ($c) { $script:reussis++ } else { $script:echecs++; "ÉCHEC : $quoi" } }
+function Verifier($c, [string]$quoi) { if ($c -is [array]) { throw "Verifier : condition à plusieurs valeurs : $quoi" }; $c = [bool]$c; if ($c) { $script:reussis++ } else { ExigerEcran; $script:echecs++; "ÉCHEC : $quoi" } }
 function Attendre([scriptblock]$c, [int]$ms = 4000) { $fin = (Get-Date).AddMilliseconds($ms); while ((Get-Date) -lt $fin) { if (& $c) { return $true }; Start-Sleep -Milliseconds 100 }; return [bool](& $c) }
 # Design écrit ce fichier pendant qu'on le lit : une lecture refusée se retente.
 function LignesDe([string]$f) { for ($i = 0; ; $i++) { try { return @(Get-Content $f -Encoding UTF8 -ErrorAction Stop) } catch { if ($i -ge 40) { throw }; Start-Sleep -Milliseconds 25 } } }

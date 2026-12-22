@@ -12,6 +12,10 @@ public static class FenetreEtrangere {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int p);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern IntPtr OpenInputDesktop(uint f, bool h, uint droits);
+  [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr b);
+  // Faux pendant une demande d'autorisation ou un verrouillage : Windows montre alors un autre bureau.
+  public static bool EcranAccessible() { IntPtr b = OpenInputDesktop(0, false, 1); if (b == IntPtr.Zero) return false; CloseDesktop(b); return true; }
   public static IntPtr Racine(int x, int y) { var p = new PT(); p.X = x; p.Y = y; return GetAncestor(WindowFromPoint(p), 2); }
   public static int Processus(IntPtr h) { int p; GetWindowThreadProcessId(h, out p); return p; }
   public static string Classe(IntPtr h) { var s = new StringBuilder(128); GetClassName(h, s, 128); return s.ToString(); }
@@ -32,4 +36,12 @@ function FenetreEtrangere([int]$X, [int]$Y, [IntPtr]$Cible, [int[]]$Siens = @())
   if ($proc -and $nos -contains [int]$proc.ParentProcessId) { return $null }
   $nom = if ($proc) { $proc.Name } else { "processus $p" }
   "$nom/$([FenetreEtrangere]::Classe($h)) « $([FenetreEtrangere]::Titre($h)) »"
+}
+
+# Demande d'autorisation ou session verrouillée : ni la souris ni les touches de l'essai n'arrivent. Il s'arrête là,
+# « non jugé », et ses blocs finally rendent ce qu'il a pris.
+function ExigerEcran {
+  if ([FenetreEtrangere]::EcranAccessible()) { return }
+  Write-Host "Non jugé : l'écran est pris par Windows (demande d'autorisation ou session verrouillée) ; y répondre, puis rejouer."
+  exit 3
 }

@@ -4,6 +4,8 @@
 # Prend la souris et le clavier une minute.
 param([string]$Journal = (Join-Path $PSScriptRoot '..\sortie\donnees\journal.txt'))
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'fenetre_etrangere.ps1')
+ExigerEcran
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System; using System.Runtime.InteropServices; using System.Text;
@@ -58,7 +60,7 @@ public static class T {
 [void][T]::SetProcessDPIAware()
 
 $echecs = 0; $reussis = 0
-function Verifier($c, [string]$quoi) { if ($c -is [array]) { throw "Verifier : condition à plusieurs valeurs : $quoi" }; $c = [bool]$c; if ($c) { $script:reussis++ } else { $script:echecs++; "ÉCHEC : $quoi" } }
+function Verifier($c, [string]$quoi) { if ($c -is [array]) { throw "Verifier : condition à plusieurs valeurs : $quoi" }; $c = [bool]$c; if ($c) { $script:reussis++ } else { ExigerEcran; $script:echecs++; "ÉCHEC : $quoi" } }
 function Pomper([int]$ms) { $fin = (Get-Date).AddMilliseconds($ms); do { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 20 } while ((Get-Date) -lt $fin) }
 function Attendre([scriptblock]$c, [int]$ms = 2500) { $fin = (Get-Date).AddMilliseconds($ms); while ((Get-Date) -lt $fin) { if (& $c) { return $true }; Pomper 40 }; return [bool](& $c) }
 function Texte($r) { "$($r.L),$($r.H),$($r.D),$($r.B)" }

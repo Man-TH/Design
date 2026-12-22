@@ -41,7 +41,7 @@ namespace Design.Natif
 
         void Relire()
         {
-            lock (verrou) { if (enLecture) { encore = true; return; } enLecture = true; }
+            lock (verrou) { if (enLecture) { encore = true; return; } enLecture = true; reprise = demandeReprise; demandeReprise = false; }
             try
             {
                 Ecouter();
@@ -60,7 +60,7 @@ namespace Design.Natif
             finally
             {
                 bool rejouer;
-                lock (verrou) { enLecture = false; finLecture = DateTime.UtcNow; rejouer = encore; encore = false; }
+                lock (verrou) { enLecture = false; finLecture = DateTime.UtcNow; rejouer = encore; encore = false; if (avisPendant && Reprendre(liste, reprise)) rejouer = demandeReprise = true; avisPendant = false; }
                 if (rejouer) Signaler();
             }
         }
@@ -84,11 +84,19 @@ namespace Design.Natif
             lock (verrou) { if (!demarre) { n.Dispose(); return; } ecoute = n; logitechEcoutes = cle; }
         }
 
-        // Ignoré pendant une relecture et juste après : nos propres questions peuvent déclencher des avis.
+        // Pendant une relecture et juste après, un avis peut n'être que l'écho de nos questions. Il peut aussi
+        // annoncer le réveil d'un appareil qu'on vient de trouver muet : on relit alors, une seule fois.
         DateTime finLecture = DateTime.MinValue;
+        bool avisPendant, reprise, demandeReprise;
+        public static bool Reprendre(List<Peripherique> l, bool dejaReprise) { return !dejaReprise && l != null && l.Exists(p => p.Releve.HasValue); }
+
         void SignalerLogitech()
         {
-            lock (verrou) if (enLecture || DateTime.UtcNow - finLecture < TimeSpan.FromSeconds(2)) return;
+            lock (verrou)
+            {
+                if (enLecture) { avisPendant = true; return; }
+                if (DateTime.UtcNow - finLecture < TimeSpan.FromSeconds(2)) { if (!Reprendre(liste, reprise)) return; demandeReprise = true; }
+            }
             Signaler();
         }
 

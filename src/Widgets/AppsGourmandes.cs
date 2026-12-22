@@ -70,7 +70,7 @@ namespace Design.Widgets
                 var r = cases[i];
                 var c = Couleur.Entre(Theme.Violet, Theme.Rose, i / (float)Math.Max(1, cases.Count - 1));
                 s.P.ArrondiDegrade(r, 6, 0, r.H, 0, r.B, new[] { c.Opacite(.62f), c.Opacite(.38f) }, new[] { 0f, 1f });
-                if (r.D - r.G >= 46 && r.B - r.H >= 30)
+                if (Nommable(r))
                 {
                     s.Ecrire(NomLisible(m[i].Nom), new RectF(r.G + 6, r.H + 4, r.D - 4, r.H + 19), Theme.WidgetLegendeGras, Theme.Texte);
                     s.Ecrire(EtatPoste.Go(m[i].Memoire), new RectF(r.G + 6, r.H + 17, r.D - 4, r.H + 32), Theme.WidgetLegende, Theme.Texte2);
@@ -78,32 +78,53 @@ namespace Design.Widgets
             }
         }
 
-        // Carte proportionnelle : on découpe la zone sur son côté le plus long, en donnant à chaque poids sa
-        // part du total. « ecart » sépare les cases.
+        // Assez de place pour le nom et la mémoire, sur deux lignes.
+        public static bool Nommable(RectF r) { return r.D - r.G >= 46 && r.B - r.H >= 30; }
+
+        // Carte proportionnelle : chaque poids, du plus grand au plus petit, reçoit sa part de la surface. On remplit
+        // des bandes le long du côté le plus court, tant qu'y ajouter une case ne l'étire pas : des cases presque
+        // carrées gardent la place d'un nom. « ecart » sépare les cases.
         public static List<RectF> Carte(List<double> poids, RectF zone, float ecart)
         {
             var r = new List<RectF>();
             double reste = 0; foreach (var p in poids) reste += Math.Max(0, p);
             var z = zone;
-            for (int i = 0; i < poids.Count; i++)
+            for (int i = 0; i < poids.Count; )
             {
-                if (i == poids.Count - 1 || reste <= 0) { r.Add(z); break; }
-                float f = (float)(Math.Max(0, poids[i]) / reste);
-                if (z.D - z.G >= z.B - z.H)
+                if (reste <= 0) { r.Add(z); break; }
+                bool debout = z.D - z.G >= z.B - z.H;   // bande verticale, à gauche ; sinon horizontale, en haut
+                float cote = debout ? z.B - z.H : z.D - z.G, longueur = debout ? z.D - z.G : z.B - z.H;
+                int n = 1;
+                while (i + n < poids.Count && Etirement(poids, i, n + 1, cote, longueur / reste) <= Etirement(poids, i, n, cote, longueur / reste)) n++;
+                double somme = 0; for (int k = i; k < i + n; k++) somme += Math.Max(0, poids[k]);
+                float bande = (float)(longueur * somme / reste); double pris = 0;
+                for (int k = i; k < i + n; k++)
                 {
-                    float x = z.G + (z.D - z.G) * f;
-                    r.Add(new RectF(z.G, z.H, Math.Max(z.G, x - ecart / 2), z.B));
-                    z = new RectF(Math.Min(z.D, x + ecart / 2), z.H, z.D, z.B);
+                    float de = (float)(cote * pris / somme); pris += Math.Max(0, poids[k]);
+                    float a = (float)(cote * pris / somme);
+                    r.Add(Separer(debout ? new RectF(z.G, z.H + de, z.G + bande, z.H + a) : new RectF(z.G + de, z.H, z.G + a, z.H + bande), zone, ecart / 2));
                 }
-                else
-                {
-                    float y = z.H + (z.B - z.H) * f;
-                    r.Add(new RectF(z.G, z.H, z.D, Math.Max(z.H, y - ecart / 2)));
-                    z = new RectF(z.G, Math.Min(z.B, y + ecart / 2), z.D, z.B);
-                }
-                reste -= Math.Max(0, poids[i]);
+                z = debout ? new RectF(z.G + bande, z.H, z.D, z.B) : new RectF(z.G, z.H + bande, z.D, z.B);
+                reste -= somme; i += n;
             }
             return r;
+        }
+
+        // Rapport du plus grand côté au plus petit, pour la case la plus étirée de la bande.
+        static double Etirement(List<double> poids, int debut, int n, float cote, double epaisseurParPoids)
+        {
+            double somme = 0, pire = 0;
+            for (int k = debut; k < debut + n; k++) somme += Math.Max(0, poids[k]);
+            double e = somme * epaisseurParPoids;
+            for (int k = debut; k < debut + n; k++) { double l = cote * Math.Max(0, poids[k]) / somme; pire = Math.Max(pire, Math.Max(e / l, l / e)); }
+            return pire;
+        }
+
+        // Retire l'écart sur les bords qui touchent une autre case, pas sur ceux de la carte.
+        static RectF Separer(RectF c, RectF zone, float e)
+        {
+            float g = c.G > zone.G + .5f ? c.G + e : c.G, h = c.H > zone.H + .5f ? c.H + e : c.H;
+            return new RectF(g, h, Math.Max(g, c.D < zone.D - .5f ? c.D - e : c.D), Math.Max(h, c.B < zone.B - .5f ? c.B - e : c.B));
         }
 
         void Colonne(Scene s, float x, float l, string titre, List<Processus.Groupe> liste, Func<Processus.Groupe, double> mesure, Func<Processus.Groupe, string> valeur, Couleur c0, Couleur c1)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using Microsoft.Win32.SafeHandles;
 
 namespace Design.Natif
@@ -13,8 +14,6 @@ namespace Design.Natif
     public static class Logitech
     {
         const ushort VID = 0x046D;
-        const byte LONG = 0x11, ERREUR_20 = 0xFF, ERREUR_10 = 0x8F;
-        const int ATTENTE_MS = 400;
         // Fonctions utilisées : racine (0x0000), nom et type (0x0005), charge unifiée (0x1004), niveau
         // (0x1000), tension (0x1001).
         const ushort NOM = 0x0005, UNIFIEE = 0x1004, NIVEAU = 0x1000, TENSION = 0x1001;
@@ -35,33 +34,31 @@ namespace Design.Natif
             var maintenant = DateTime.Now;
             bool nouveau = false;
             lock (derniers) if (!charges) { charges = true; Charger(); }
-            foreach (var chemin in Hid.Chemins())
+            var chemins = Hid.Chemins().FindAll(c => c.IndexOf("vid_046d", StringComparison.OrdinalIgnoreCase) >= 0);
+            foreach (var chemin in chemins)
             {
-                if (chemin.IndexOf("vid_046d", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                using (var h = Hid.Ouvrir(chemin))
+                var longs = Ouvrir(chemin, 20);
+                if (longs == null) continue;
+                Stream courts = null;
+                foreach (var c in chemins) if (courts == null && c != chemin && Hid.Racine(c) == Hid.Racine(chemin)) courts = Ouvrir(c, 7);
+                using (var d = new DialogueLogitech(longs, courts))
                 {
-                    if (h == null) continue;
-                    ushort vid, pid, page, usage; int sortie;
-                    if (!Hid.Decrire(h, out vid, out pid, out page, out usage, out sortie) || vid != VID || page != 0xFF00 || sortie != 20) continue;
                     try
                     {
-                        using (var fs = new FileStream(h, FileAccess.ReadWrite, 20, true))
+                        // Un récepteur porte les appareils 1 à 6. Un appareil relié par câble répond en 0xFF ; un
+                        // récepteur y répond par une erreur.
+                        for (int i = 0; i <= 6; i++)
                         {
-                            // Un récepteur porte les appareils 1 à 6. Un appareil relié par câble répond en
-                            // 0xFF ; un récepteur y répond par une erreur.
-                            for (int i = 0; i <= 6; i++)
+                            byte idx = i == 0 ? (byte)0xFF : (byte)i;
+                            string cle = chemin + "#" + idx;
+                            var a = Appareil(d, idx);
+                            lock (derniers)
                             {
-                                byte idx = i == 0 ? (byte)0xFF : (byte)i;
-                                string cle = chemin + "#" + idx;
-                                var a = Appareil(fs, idx);
-                                lock (derniers)
-                                {
-                                    if (a != null) { a.Recepteur = idx != 0xFF; a.Vu = maintenant; derniers[cle] = a; nouveau = true; a.Present = true; }
-                                    else { Lu ancien; if (derniers.TryGetValue(cle, out ancien) && Garde(ancien.Vu, maintenant)) a = Souvenir(ancien, derniers.Values); }
-                                }
-                                if (a != null) l.Add(a);
-                                if (a != null && idx == 0xFF) break;   // par câble, il répond à tous les numéros
+                                if (a != null) { a.Recepteur = idx != 0xFF; a.Vu = maintenant; derniers[cle] = a; nouveau = true; a.Present = true; }
+                                else { Lu ancien; if (derniers.TryGetValue(cle, out ancien) && Garde(ancien.Vu, maintenant)) a = Souvenir(ancien, derniers.Values); }
                             }
+                            if (a != null) l.Add(a);
+                            if (a != null && idx == 0xFF) break;   // par câble, il répond à tous les numéros
                         }
                     }
                     catch (IOException) { }   // récepteur retiré pendant la lecture
@@ -69,6 +66,21 @@ namespace Design.Natif
             }
             if (nouveau) lock (derniers) Enregistrer();
             return l;
+        }
+
+        // Collection fabricant dont les rapports ont cette taille, ou null.
+        static FileStream Ouvrir(string chemin, int taille)
+        {
+            var h = Hid.Ouvrir(chemin);
+            if (h == null) return null;
+            ushort vid, pid, page, usage; int sortie;
+            if (Hid.Decrire(h, out vid, out pid, out page, out usage, out sortie) && vid == VID && page == 0xFF00 && sortie == taille)
+            {
+                try { return new FileStream(h, FileAccess.ReadWrite, taille, true); }
+                catch (IOException) { }   // retiré entre-temps
+            }
+            h.Dispose();
+            return null;
         }
 
         // Une ligne par appareil : clé, nom, type, charge, en charge, heure du relevé.
@@ -124,32 +136,32 @@ namespace Design.Natif
 
         public static bool Garde(DateTime vu, DateTime maintenant) { return maintenant - vu < GARDE; }
 
-        static Lu Appareil(FileStream fs, byte idx)
+        static Lu Appareil(DialogueLogitech d, byte idx)
         {
-            int fNom = Fonction(fs, idx, NOM);
+            int fNom = Fonction(d, idx, NOM);
             if (fNom <= 0) return null;   // éteint, en veille profonde ou absent : il ne répond pas
             var a = new Lu();
-            var n = Demander(fs, idx, (byte)fNom, 0, null);
+            var n = d.Demander(idx, (byte)fNom, 0, null);
             if (n != null)
             {
                 int longueur = n[4];
                 var nom = new System.Text.StringBuilder();
                 for (int o = 0; o < longueur && o < 64; o += 16)
                 {
-                    var q = Demander(fs, idx, (byte)fNom, 1, new[] { (byte)o });
+                    var q = d.Demander(idx, (byte)fNom, 1, new[] { (byte)o });
                     if (q == null) break;
                     for (int j = 4; j < 20 && nom.Length < longueur; j++) nom.Append((char)q[j]);
                 }
                 a.Nom = nom.ToString().Trim();
             }
-            var t = Demander(fs, idx, (byte)fNom, 2, null);
+            var t = d.Demander(idx, (byte)fNom, 2, null);
             if (t != null) a.Type = t[4];
             foreach (ushort code in new[] { UNIFIEE, NIVEAU, TENSION })
             {
-                int f = Fonction(fs, idx, code);
+                int f = Fonction(d, idx, code);
                 if (f == 0) continue;
-                var r = f < 0 ? null : Demander(fs, idx, (byte)f, code == UNIFIEE ? 1 : 0, null);
-                if (r == null || r[2] != f) return null;   // rendormi en route : son dernier relevé reste
+                var r = f < 0 ? null : d.Demander(idx, (byte)f, code == UNIFIEE ? 1 : 0, null);
+                if (r == null) return null;   // rendormi en route : son dernier relevé reste
                 Charge(code, r, a);
                 break;
             }
@@ -199,38 +211,10 @@ namespace Design.Natif
         }
 
         // Index de la fonction dans l'appareil (getFeature). 0 : absente ; -1 : pas de réponse.
-        static int Fonction(FileStream fs, byte idx, ushort code)
+        static int Fonction(DialogueLogitech d, byte idx, ushort code)
         {
-            var r = Demander(fs, idx, 0, 0, new[] { (byte)(code >> 8), (byte)code });
-            if (r == null || r[2] == ERREUR_20 || r[2] == ERREUR_10) return -1;
-            return r[4];
-        }
-
-        // Le numéro change à chaque question. Un appareil qui se réveille répond en retard : sa réponse, gardée au même
-        // numéro, passait pour celle de la question suivante.
-        static int tour;
-        public static byte Numero(int tour) { return (byte)(8 + (tour & 7)); }
-
-        static byte[] Demander(FileStream fs, byte idx, byte fonction, int appel, byte[] parametres)
-        {
-            byte numero = Numero(System.Threading.Interlocked.Increment(ref tour));
-            var o = new byte[20];
-            o[0] = LONG; o[1] = idx; o[2] = fonction; o[3] = (byte)(appel << 4 | numero);
-            if (parametres != null) Array.Copy(parametres, 0, o, 4, Math.Min(16, parametres.Length));
-            fs.Write(o, 0, 20);
-            var fin = DateTime.UtcNow.AddMilliseconds(ATTENTE_MS);
-            while (true)
-            {
-                var reste = fin - DateTime.UtcNow;
-                if (reste <= TimeSpan.Zero) return null;
-                var b = new byte[20];
-                var ar = fs.BeginRead(b, 0, 20, null, null);
-                if (!ar.AsyncWaitHandle.WaitOne(reste)) { Hid.Annuler(fs.SafeFileHandle); try { fs.EndRead(ar); } catch (Exception) { } return null; }
-                int n = fs.EndRead(ar);
-                if (n < 7 || b[1] != idx) continue;
-                if (b[2] == fonction && (b[3] & 0x0F) == numero) return b;
-                if ((b[2] == ERREUR_20 || b[2] == ERREUR_10) && b[3] == fonction && (b[4] & 0x0F) == numero) return b;
-            }
+            var r = d.Demander(idx, 0, 0, new[] { (byte)(code >> 8), (byte)code });
+            return r == null ? -1 : r[4];
         }
     }
 
@@ -263,6 +247,9 @@ namespace Design.Natif
             finally { SetupDiDestroyDeviceInfoList(liste); }
             return l;
         }
+
+        // Ce que les collections d'une même interface ont en commun : leur chemin sans numéro de collection.
+        public static string Racine(string chemin) { return Regex.Replace(chemin, @"&col[0-9a-f]+|&[0-9a-f]{4}(?=#\{)", "", RegexOptions.IgnoreCase); }
 
         // Ouverture partagée, asynchrone. Null si un autre programme tient l'appareil en exclusivité.
         public static SafeFileHandle Ouvrir(string chemin)

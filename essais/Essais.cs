@@ -106,7 +106,7 @@ namespace Design.Essais
             ajouter("Reserve", Reserve);
             ajouter("Notifications", Notifications);
             ajouter("BannieresDeWindows", BannieresDeWindows);
-            ajouter("AuDessusDuMac", AuDessusDuMac);
+            ajouter("AuDessusDesFenetres", AuDessusDesFenetres);
             ajouter("PremierPlanTenace", PremierPlanTenace);
             ajouter("PremierPlanParUneSeuleVoie", PremierPlanParUneSeuleVoie);
             ajouter("VersionsDeWindows", VersionsDeWindows);
@@ -139,6 +139,7 @@ namespace Design.Essais
             ajouter("AccentDeWindows", AccentDeWindows);
             ajouter("ArretEtLectures", ArretEtLectures);
             ajouter("CompositionBureau", CompositionBureau);
+            ajouter("AppareilsLents", AppareilsLents);
             ajouter("LancementsSansFenetre", LancementsSansFenetre);
             ajouter("Verre", Verre);
             ajouter("DecorDesCartes", DecorDesCartes);
@@ -160,6 +161,7 @@ namespace Design.Essais
                     ordre.Add(g);
                 }
             }
+            IgnorerLaSouris();
             foreach (var g in ordre)
             {
                 int avant = echecs; var debut = DateTime.UtcNow;
@@ -172,6 +174,19 @@ namespace Design.Essais
             Console.WriteLine(reussis + " assertion(s) réussie(s), " + echecs + " échec(s)");
             return echecs == 0 ? 0 : 1;
         }
+
+        // Les fenêtres d'essai paraissent à l'écran : la vraie souris, en passant dessus, changerait la ligne visée
+        // d'un menu. Les essais envoient les leurs par SendMessage, que ce filtre ne voit pas.
+        delegate IntPtr ProcCrochet(int code, IntPtr w, IntPtr l);
+        static readonly ProcCrochet sourd = (code, w, l) => code >= 0 ? new IntPtr(1) : CallNextHookEx(IntPtr.Zero, code, w, l);
+        static void IgnorerLaSouris()
+        {
+            const int WH_MOUSE = 7;
+            Verifier(SetWindowsHookEx(WH_MOUSE, sourd, IntPtr.Zero, GetCurrentThreadId()) != IntPtr.Zero, "essais : la vraie souris est ignorée sur ce fil");
+        }
+        [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookEx(int genre, ProcCrochet p, IntPtr module, uint fil);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
 
         // Groupes les plus longs, en millisecondes. Une durée fausse ne coûte que du temps : les lots sont
         // seulement moins égaux.

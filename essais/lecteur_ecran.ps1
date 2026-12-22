@@ -1,6 +1,8 @@
 ﻿# Ce qu'un lecteur d'écran obtient de Design, vu d'un autre programme par l'interface native de Windows. La vieille
 # bibliothèque UIAutomationClient de .NET ne voit pas ces noms : elle ne peut pas servir ici. Design doit tourner.
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'fenetre_etrangere.ps1')
+ExigerEcran
 if (-not (Get-Process Design -ErrorAction SilentlyContinue)) { 'Non jugé : Design ne tourne pas'; exit 3 }
 Add-Type -ReferencedAssemblies Accessibility @'
 using System; using System.Collections.Generic; using System.Runtime.InteropServices; using Accessibility;
@@ -45,7 +47,7 @@ public static class L {
 }
 '@
 $reussis = 0; $echecs = 0
-function Verifier([bool]$condition, [string]$quoi) { if ($condition) { $script:reussis++ } else { $script:echecs++; "ÉCHEC : $quoi" } }
+function Verifier([bool]$condition, [string]$quoi) { if ($condition) { $script:reussis++ } else { ExigerEcran; $script:echecs++; "ÉCHEC : $quoi" } }
 function Attendre([scriptblock]$condition, [int]$ms = 3000) {
   $fin = (Get-Date).AddMilliseconds($ms)
   do { if (& $condition) { return $true }; Start-Sleep -Milliseconds 50 } while ((Get-Date) -lt $fin)

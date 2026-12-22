@@ -15,6 +15,8 @@ namespace Design.Natif
         public bool PleinEcran { get; private set; }
         // Zone de l'écran surveillée (celle de l'île) et fenêtre au premier plan qui la recouvre.
         public event Action Change;
+        // L'ordre des fenêtres a changé pendant que le bureau est au premier plan.
+        public event Action BureauReordonne;
         // L'Explorateur a donné le premier plan à sa barre cachée ; rend vrai si Design s'en charge.
         public Func<bool> BarreCachee;
 
@@ -48,6 +50,9 @@ namespace Design.Natif
             // change de mode d'affichage), on la reprend.
             rappelDisparition = delegate(IntPtr hk, uint evt, IntPtr h, int obj, int enf, uint fil, uint t)
             {
+                // Win+D quand le bureau est déjà au premier plan : il passe devant toutes les fenêtres, widgets compris,
+                // sans annonce de premier plan. Seul le nouvel ordre des fenêtres est annoncé, au nom de leur racine.
+                if (evt == EVENT_OBJECT_REORDER) { if (Nom == Bureau && h == GetDesktopWindow() && BureauReordonne != null) BureauReordonne(); return; }
                 if (obj != OBJID_WINDOW || h == IntPtr.Zero) return;
                 IntPtr p = Win32.GetForegroundWindow();
                 if (evt == EVENT_OBJECT_SHOW) { if (h == oubliee && p == h) Evaluer(h); return; }
@@ -105,7 +110,8 @@ namespace Design.Natif
             crochetPremierPlan = crochetPosition = crochetDisparition = IntPtr.Zero;
         }
 
-        const uint EVENT_OBJECT_DESTROY = 0x8001, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_HIDE = 0x8003;
+        const uint EVENT_OBJECT_DESTROY = 0x8001, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_HIDE = 0x8003, EVENT_OBJECT_REORDER = 0x8004;
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetDesktopWindow();
         IntPtr oubliee;
 
         void Oublier()
@@ -172,8 +178,8 @@ namespace Design.Natif
             pidSuivi = pid;
             crochetPosition = Win32.SetWinEventHook(Win32.EVENT_OBJECT_LOCATIONCHANGE, Win32.EVENT_OBJECT_LOCATIONCHANGE, IntPtr.Zero,
                 rappelPosition, pid, 0, Win32.WINEVENT_OUTOFCONTEXT);
-            // Fermeture, apparition et masquage des fenêtres de l'application suivie.
-            crochetDisparition = Win32.SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, IntPtr.Zero,
+            // Fermeture, apparition, masquage et ordre des fenêtres de l'application suivie.
+            crochetDisparition = Win32.SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_REORDER, IntPtr.Zero,
                 rappelDisparition, pid, 0, Win32.WINEVENT_OUTOFCONTEXT);
         }
 

@@ -9,6 +9,7 @@ $racine = Split-Path -Parent $PSScriptRoot
 $reglages = Join-Path $racine 'sortie\donnees\reglages.txt'; $journal = Join-Path $racine 'sortie\donnees\journal.txt'
 . (Join-Path $PSScriptRoot 'lignes_journal.ps1')
 . (Join-Path $PSScriptRoot 'fenetre_etrangere.ps1')
+ExigerEcran
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -TypeDefinition @'
 using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
@@ -57,7 +58,7 @@ public static class G {
 '@
 [void][G]::SetProcessDPIAware()
 $echecs = 0; $reussis = 0
-function Verifier($c, [string]$quoi) { if ($c -is [array]) { throw "Verifier : condition à plusieurs valeurs : $quoi" }; $c = [bool]$c; if ($c) { $script:reussis++ } else { $script:echecs++; "ÉCHEC : $quoi" } }
+function Verifier($c, [string]$quoi) { if ($c -is [array]) { throw "Verifier : condition à plusieurs valeurs : $quoi" }; $c = [bool]$c; if ($c) { $script:reussis++ } else { ExigerEcran; $script:echecs++; "ÉCHEC : $quoi" } }
 function Attendre([scriptblock]$c, [int]$ms = 3000) { $fin = (Get-Date).AddMilliseconds($ms); while ((Get-Date) -lt $fin) { if (& $c) { return $true }; Start-Sleep -Milliseconds 100 }; return [bool](& $c) }
 function Cles { @([G]::Cartes() | ForEach-Object { ($_ -split ' ')[0] }) }
 function Place([string]$cle) { $l = @([G]::Cartes() | Where-Object { ($_ -split ' ')[0] -eq $cle }); if ($l.Count) { @(($l[0] -split ' ')[1].Split(',') | ForEach-Object { [int]$_ }) } else { $null } }

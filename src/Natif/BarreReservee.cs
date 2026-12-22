@@ -31,14 +31,29 @@ namespace Design.Natif
         // un avis, et on tournerait en boucle.
         public static Action Ecarter, Revenir, Annoncer;
 
+        // Vrai si notre fausse barre a tout de même reçu, et refusé, la demande qu'on vient de faire : elle peut naître ou
+        // repasser devant celle de l'Explorateur entre Ecarter et l'appel. La place serait alors perdue sans erreur.
+        public static Func<bool> Interceptee;
+        const int REPRISES = 5;
+
         public delegate IntPtr Appel(int message, ref Win32.APPBARDATA d);
         public static Appel Appeler = Win32.SHAppBarMessage;
 
         // Sur FilBarres seulement.
         static IntPtr Envoyer(int message, ref Win32.APPBARDATA d)
         {
-            if (Ecarter != null) Ecarter();
-            try { return Appeler(message, ref d); }
+            try
+            {
+                IntPtr r = IntPtr.Zero;
+                for (int i = 0; i < REPRISES; i++)
+                {
+                    if (Ecarter != null) Ecarter();
+                    r = Appeler(message, ref d);
+                    if (Interceptee == null || !Interceptee()) return r;
+                }
+                Journal.Erreur("Demande " + message + " à l'Explorateur interceptée " + REPRISES + " fois");
+                return r;
+            }
             finally
             {
                 if (Revenir != null) Revenir();

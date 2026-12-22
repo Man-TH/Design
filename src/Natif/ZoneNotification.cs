@@ -129,6 +129,20 @@ namespace Design.Natif
             if (Fenetre != IntPtr.Zero) Win32.SetWindowPos(Fenetre, new IntPtr(1), 0, 0, 0, 0, Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
         }
 
+        // L'Explorateur ignore nos propres demandes de place quand elles passent par ici : on les refuse, et
+        // BarreReservee les refait. Vrai une seule fois par demande refusée.
+        volatile bool interceptee;
+        public bool Interceptee() { bool oui = interceptee; interceptee = false; return oui; }
+
+        // Demande de barre réservée : taille, puis fenêtre qui demande, sur 32 bits chacune.
+        public static bool DeNous(IntPtr demande, int taille)
+        {
+            if (taille < 8) return false;
+            int pid; Win32.GetWindowThreadProcessId(new IntPtr(Marshal.ReadInt32(demande, 4)), out pid);
+            return pid == NotreProcessus;
+        }
+        static readonly int NotreProcessus = System.Diagnostics.Process.GetCurrentProcess().Id;
+
         IntPtr Procedure(IntPtr h, int msg, IntPtr w, IntPtr l)
         {
             try
@@ -150,6 +164,11 @@ namespace Design.Natif
                     {
                         var id = (IDENTIFIANTICONE)Marshal.PtrToStructure(cd.lpData, typeof(IDENTIFIANTICONE));
                         return id.dwMessage == 1 ? DeuxMots(Ancre.Left, Ancre.Top) : DeuxMots(Ancre.Right, Ancre.Bottom);
+                    }
+                    if (type == DONNEES_BARRE && DeNous(cd.lpData, cd.cbData))
+                    {
+                        interceptee = true;
+                        return IntPtr.Zero;
                     }
                     return Relayer(h, msg, w, l);   // barres réservées et le reste : l'Explorateur répond
                 }

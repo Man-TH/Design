@@ -5,6 +5,8 @@
 # ou cachées).
 param()
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'fenetre_etrangere.ps1')
+ExigerEcran
 $racine = Split-Path -Parent $PSScriptRoot
 $reglages = Join-Path $racine 'sortie\donnees\reglages.txt'
 Add-Type -AssemblyName System.Windows.Forms
@@ -42,7 +44,7 @@ public static class K {
 '@
 [void][K]::SetProcessDPIAware()
 $echecs = 0; $reussis = 0
-function Verifier($c, [string]$quoi) { if ($c -is [array]) { throw "Verifier : condition à plusieurs valeurs : $quoi" }; $c = [bool]$c; if ($c) { $script:reussis++ } else { $script:echecs++; "ÉCHEC : $quoi" } }
+function Verifier($c, [string]$quoi) { if ($c -is [array]) { throw "Verifier : condition à plusieurs valeurs : $quoi" }; $c = [bool]$c; if ($c) { $script:reussis++ } else { ExigerEcran; $script:echecs++; "ÉCHEC : $quoi" } }
 # Design écrit ce fichier pendant qu'on le lit : une lecture refusée se retente.
 function LignesDe([string]$f) { for ($i = 0; ; $i++) { try { return @(Get-Content $f -Encoding UTF8 -ErrorAction Stop) } catch { if ($i -ge 40) { throw }; Start-Sleep -Milliseconds 25 } } }
 function Reglage([string]$cle) { $l = @(LignesDe $reglages | Where-Object { $_.StartsWith("$cle=") }); if ($l.Count) { $l[0].Substring($cle.Length + 1) } else { '' } }

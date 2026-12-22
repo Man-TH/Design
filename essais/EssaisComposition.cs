@@ -242,6 +242,26 @@ namespace Design.Essais
             var trois = AppsGourmandes.Carte(new List<double> { 2, 1, 1 }, new RectF(0, 0, 100, 100), 0);
             float a0 = (trois[0].D - trois[0].G) * (trois[0].B - trois[0].H), a2 = (trois[2].D - trois[2].G) * (trois[2].B - trois[2].H);
             Verifier(Math.Abs(a0 - 5000) < 1 && Math.Abs(a2 - 2500) < 1, "carte de la mémoire : trois poids, surfaces 50 %, 25 %, 25 %");
+            // Petite carte du bureau. La plus grosse application garde la place de son nom, quels que soient les poids.
+            var petite = new RectF(182, 256, 320, 363); string etroite = "", tassee = ""; int essayees = 0;
+            for (int m2 = 1; m2 <= 20; m2++) for (int m3 = 1; m3 <= m2; m3++) for (int m4 = 1; m4 <= m3; m4++)
+            {
+                var q = AppsGourmandes.Carte(new List<double> { 20, m2, m3, m4 }, petite, 3); essayees++;
+                if (q.Count != 4 || !AppsGourmandes.Nommable(q[0])) etroite = m2 + ", " + m3 + ", " + m4;
+                for (int i = 0; i < q.Count; i++)
+                {
+                    if (q[i].G < petite.G - .01f || q[i].H < petite.H - .01f || q[i].D > petite.D + .01f || q[i].B > petite.B + .01f) tassee = m2 + ", " + m3 + ", " + m4;
+                    for (int k = 0; k < i; k++)
+                        if (Math.Max(q[i].G - q[k].D, Math.Max(q[k].G - q[i].D, Math.Max(q[i].H - q[k].B, q[k].H - q[i].B))) < 2.9f) tassee = m2 + ", " + m3 + ", " + m4;
+                }
+            }
+            Verifier(essayees == 1540 && etroite == "", "carte de la mémoire : la plus grosse application a la place de son nom (20, " + etroite + ")");
+            Verifier(tassee == "", "carte de la mémoire : cases dans la carte, séparées de l'écart (20, " + tassee + ")");
+            var egales = AppsGourmandes.Carte(new List<double> { 54, 52, 51, 50 }, petite, 3);
+            Verifier(egales.TrueForAll(AppsGourmandes.Nommable), "carte de la mémoire : quatre applications voisines, quatre noms");
+            var filet = AppsGourmandes.Carte(new List<double> { 9, 1 }, new RectF(0, 0, 100, 50), 0);
+            Verifier(Math.Abs(filet[1].B - filet[1].H - 50) < .01f, "carte de la mémoire : bande posée le long du côté court");
+            Egal(1, AppsGourmandes.Carte(new List<double> { 0, 0 }, petite, 3).Count, "carte de la mémoire : sans mesure, une seule case");
 
             var t0 = new DateTime(2026, 12, 18, 9, 0, 0);
             var fil = new List<KeyValuePair<DateTime, string>> { new KeyValuePair<DateTime, string>(t0, "a"), new KeyValuePair<DateTime, string>(t0.AddMinutes(5), "b"), new KeyValuePair<DateTime, string>(t0.AddMinutes(7), "a"), new KeyValuePair<DateTime, string>(t0.AddHours(3), "c") };
@@ -286,7 +306,7 @@ namespace Design.Essais
             var ancienLu = new Logitech.Lu { Nom = "Souris G", Pourcent = 22, EnCharge = true, Recepteur = true, Vu = vuLe };
             var souvenir = Logitech.Souvenir(ancienLu, new[] { ancienLu, new Logitech.Lu { Nom = "Souris G", Pourcent = 100, Vu = vuLe.AddHours(3) }, new Logitech.Lu { Nom = "Clavier", Pourcent = 9, Vu = vuLe.AddHours(9) } });
             Verifier(souvenir.Pourcent == 100 && souvenir.Recepteur && !souvenir.EnCharge, "appareil muet : son dernier relevé, même par câble, sans prétendre qu'il charge");
-            Verifier(Logitech.Numero(1) != Logitech.Numero(2) && Logitech.Numero(7) != Logitech.Numero(8) && Logitech.Numero(8) >= 8 && Logitech.Numero(15) <= 15, "questions : jamais deux fois de suite le même numéro");
+            Verifier(DialogueLogitech.Numero(1) != DialogueLogitech.Numero(2) && DialogueLogitech.Numero(7) != DialogueLogitech.Numero(8) && DialogueLogitech.Numero(8) >= 8 && DialogueLogitech.Numero(15) <= 15, "questions : jamais deux fois de suite le même numéro");
             var tries = Peripheriques.Trier(new List<Peripherique> { new Peripherique { Nom = "Micro", Genre = GenreAppareil.Micro }, new Peripherique { Nom = "Souris", Pourcent = 80 }, new Peripherique { Nom = "Clavier", Pourcent = 12 } });
             Egal("Clavier,Souris,Micro", string.Join(",", tries.ConvertAll(app => app.Nom)), "appareils : la charge la plus basse en tête, sans charge ensuite");
             Verifier(Appareils.CouleurDe(5).Equals(Theme.Rouge) && Appareils.CouleurDe(15).Equals(Theme.Jaune) && Appareils.CouleurDe(20).Equals(Theme.Vert), "batteries : rouge sous 10 %, jaune sous 20 %, vert sinon");

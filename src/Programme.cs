@@ -119,6 +119,7 @@ namespace Design
             BarreReservee.Ecarter = zone.Ecarter;
             BarreReservee.Revenir = zone.Revenir;
             BarreReservee.Annoncer = zone.AnnoncerBientot;
+            BarreReservee.Interceptee = zone.Interceptee;
             barreWindows.Masquer();
             reserve.Inscrire();
             zone.Demarrer(new Win32.RECT(ecran.Left, ecran.Top, ecran.Right, ecran.Top + Theme.BarreHauteur));
@@ -188,6 +189,7 @@ namespace Design
                 if (t4 - t0 >= 60) Journal.Info(string.Format("Application active : barre et dock {0:0} ms, île {1:0} ms, cartes {2:0} ms, rang {3:0} ms", t1 - t0, t2 - t1, t3 - t2, t4 - t3));
             };
             app.Change += suivre;
+            app.BureauReordonne += widgets.OrdreChange;
             // Relit l'écran à chaque avis qui peut le changer. Les surfaces ne se replacent que si l'écran ou
             // la zone de travail ont vraiment changé.
             var ecranVu = Win32.EcranPrincipal(); var zoneVue = Win32.ZoneDeTravail();

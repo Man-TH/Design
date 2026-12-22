@@ -87,6 +87,12 @@ namespace Design.Natif
             return n;
         }
 
+        // Une application sans raccourci au menu Démarrer peut déclarer un identifiant que Windows ne connaît pas : ni nom
+        // ni icône. On garde alors l'exécutable vu avec sa fenêtre.
+        static readonly ConcurrentDictionary<string, string> executables = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public static void Retenir(string id, string exe) { if (id != null && exe != null && !EstChemin(id)) executables[id] = exe; }
+        static string Executable(string id) { string exe; return id != null && executables.TryGetValue(id, out exe) ? exe : null; }
+
         // Certaines applications s'annoncent par leur fichier (« Lecteur.exe ») : le nom suffit.
         public static string SansExtension(string n) { return n != null && n.Length > 4 && n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? ApplicationActive.NomDepuis(null, n) : n; }
 
@@ -96,7 +102,8 @@ namespace Design.Natif
             // fichier.
             if (EstChemin(id) && id.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return ApplicationActive.NomAffiche(id, Path.GetFileName(id));
             var e = Element(id);
-            if (e == null) return EstChemin(id) ? ApplicationActive.NomAffiche(id, Path.GetFileName(id)) : SansExtension(id);
+            string exe = EstChemin(id) ? id : Executable(id);
+            if (e == null) return exe != null ? ApplicationActive.NomAffiche(exe, Path.GetFileName(exe)) : SansExtension(id);
             try
             {
                 IntPtr p;
@@ -149,7 +156,7 @@ namespace Design.Natif
 
         public static ImagePixels Icone(string id, int taille)
         {
-            var e = Element(id);
+            var e = Element(id) ?? Element(Executable(id));
             if (e == null) return null;
             IntPtr image = IntPtr.Zero;
             try

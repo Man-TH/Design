@@ -31,9 +31,12 @@ public static class Identite {
   [System.Windows.Forms.Application]::Run($f)
   exit 0
 }
+. (Join-Path $PSScriptRoot 'fenetre_etrangere.ps1')
+ExigerEcran
 $sortie = Join-Path (Split-Path $PSScriptRoot) 'sortie'
 $journal = Join-Path $sortie 'donnees\journal.txt'
 . (Join-Path $PSScriptRoot 'lignes_journal.ps1')
+Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @"
 using System; using System.Runtime.InteropServices;
 public static class PP {
@@ -82,7 +85,7 @@ if ($InactifS -gt 0) {
 $echecs = 0; $reussis = 0
 function Verifier([bool]$c, [string]$quoi) {
   if ($c) { $script:reussis++; return }
-  $script:echecs++; "ÉCHEC : $quoi (devant : $(Nom ([PP]::GetForegroundWindow())), sous la souris : $([PP]::PidSous([PP]::gx, [PP]::gy)))"
+  ExigerEcran; $script:echecs++; "ÉCHEC : $quoi (devant : $(Nom ([PP]::GetForegroundWindow())), sous la souris : $([PP]::PidSous([PP]::gx, [PP]::gy)))"
   Get-Content $journal -Encoding UTF8 -Tail 4 | ForEach-Object { "    " + $_.Substring(11, [math]::Min(110, $_.Length - 11)) }
 }
 function Nom([IntPtr]$h) { try { (Get-Process -Id ([PP]::Pid($h))).ProcessName } catch { 'rien' } }
@@ -100,6 +103,11 @@ function Case([string]$motif) {
   $l = (DernierDe $journal 'Dock : disposition').Line
   if ($l -match ('\| (' + $motif + '[^|]*?) (\d+)-(\d+) (\d+) \|')) { [int](([int]$Matches[2] + [int]$Matches[3]) / 2) }
 }
+function Contraste([int]$x, [int]$y) {
+  $b = New-Object System.Drawing.Bitmap 28, 28; $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($x - 14, $y - 14, 0, 0, $b.Size); $g.Dispose()
+  $v = foreach ($i in 0..13) { foreach ($k in 0..13) { $p = $b.GetPixel($i * 2, $k * 2); [int]$p.R + $p.G + $p.B } }; $b.Dispose()
+  $e = $v | Measure-Object -Minimum -Maximum; $e.Maximum - $e.Minimum
+}
 function Devant($pidVoulu) { [PP]::Pid([PP]::GetForegroundWindow()) -eq $pidVoulu }
 
 $y = [System.Math]::Max(0, (Get-CimInstance Win32_VideoController | Where-Object CurrentVerticalResolution | Select-Object -First 1).CurrentVerticalResolution - 34)
@@ -115,8 +123,12 @@ try {
   if (-not (Attendre { [PP]::FindWindow([NullString]::Value, 'EssaiA') -ne [IntPtr]::Zero -and [PP]::FindWindow([NullString]::Value, 'EssaiB') -ne [IntPtr]::Zero } 15000)) { throw "fenêtres d'essai absentes" }
   $A = [PP]::FindWindow([NullString]::Value, 'EssaiA'); $B = [PP]::FindWindow([NullString]::Value, 'EssaiB')
   $dock = [PP]::FindWindow([NullString]::Value, 'Design.Dock'); $pidDock = [PP]::Pid($dock); $pidA = [PP]::Pid($A)
+  # Posée au bord du dock, la souris se trouverait dessus quand il s'élargit : agrandi, il ne note plus sa disposition.
+  [PP]::Aller(500, 520)
   if (-not (Attendre { (Case 'EssaiA') -and (Case 'EssaiB') } 4000)) { throw "fenêtres d'essai absentes du dock" }
   $xb = Case 'EssaiB'
+  # Windows ne connaît pas ces applications : leur icône vient de leur exécutable. Le verre seul est presque uni.
+  Verifier (Attendre { (Contraste $xb ($y - 5)) -gt 150 } 3000) "application inconnue de Windows : son icône est dessinée (contraste $(Contraste $xb ($y - 5)))"
   # A devant tout, puis cliquée pour de vrai : la dernière entrée est à elle.
   function MettreA {
     Garde

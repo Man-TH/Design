@@ -438,6 +438,15 @@ namespace Design.Widgets
             Juger();
         }
 
+        // Appelé quand l'ordre des fenêtres change au bureau. Ranger une carte le change aussi : pendant un rangement, on
+        // note seulement de revoir à la fin, sinon il recommencerait sans fin.
+        public void OrdreChange()
+        {
+            if (aRanger.Count > 0) aRevoir = true;
+            else if (affiches) RangerBloc();
+        }
+        bool aRevoir;
+
         // On ne replace le bloc que si une autre fenêtre s'y est glissée ; le refaire à chaque fois coûtait
         // trois déplacements par carte.
         // « etale » : une carte par tour (Avancer), car ranger les onze d'un coup prend plus de cent millisecondes.
@@ -570,6 +579,7 @@ namespace Design.Widgets
             if (aDeplacer.Count + aRanger.Count + aRepeindre.Count > 0) { Win32.SetTimer(pilote.Hwnd, new IntPtr(MINUTERIE_SUITE), 10, IntPtr.Zero); return; }
             Win32.KillTimer(pilote.Hwnd, new IntPtr(MINUTERIE_SUITE)); reportDepuis = -1;
             if (replace) { replace = false; Juger(); }
+            if (aRevoir) { aRevoir = false; if (affiches) RangerBloc(); }
         }
 
         // Vrai tant qu'une animation joue, une demi-seconde au plus depuis la première demande retardée.

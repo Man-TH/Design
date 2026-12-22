@@ -77,6 +77,7 @@ namespace Design.Natif
             string exe = Win32.CheminProcessus(pid);
             var f = new FenetreApp { Hwnd = h, Exe = exe, Ordre = ++compteur, Arrivee = ++arrivees,
                                      Id = Applications.IdentifiantDeFenetre(h) ?? Applications.IdentifiantDeProcessus(pid, exe) };
+            Applications.Retenir(f.Id, exe);
             f.RangApp = RangDeLApplication(liste.Values, f);
             if (f.Id == null && f.Exe == null) Journal.Info("Fenêtres : application illisible (classe " + Win32.Classe(h) + "), fenêtre absente du dock");
             liste[h] = f;

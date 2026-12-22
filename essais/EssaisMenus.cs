@@ -121,74 +121,51 @@ namespace Design.Essais
 
         static void FenetreMenuSurSonFil()
         {
-            var menu = new Menu();
+            var menu = new MenuTenu();
             int choisi = 0;
             bool menuOuvertPendantLAction = true;
             Func<List<ElementMenu>> liste = () => new List<ElementMenu> {
                 ElementMenu.Sous("Taille", "", new List<ElementMenu> {
                     ElementMenu.Case("Petit", false, delegate { choisi = 1; }), ElementMenu.Case("Moyen", true, delegate { choisi = 2; menuOuvertPendantLAction = menu.Ouvert; }) }),
                 ElementMenu.Ligne("Fin", null, delegate { choisi = 9; }) };
-            // Loin du curseur : un menu qui paraît dessous reçoit un survol, qui change la ligne choisie.
-            Win32.POINT cur; Win32.GetCursorPos(out cur);
-            int x0 = cur.X >= 100 && cur.X <= 700 ? Math.Min(1200, Win32.EcranPrincipal().Right - 480) : 200;   // menu et sous-menu tiennent sur un écran étroit
-            // Un menu se ferme s'il perd le focus, et un autre programme peut le prendre pendant l'essai. On
-            // rejoue alors la séquence, trois fois au plus.
-            uint moi = (uint)Process.GetCurrentProcess().Id;
-            bool fermeParAutrui = false, attendue = false;   // la séquence ferme elle-même le menu
-            Action quandFerme = delegate { if (attendue) return; uint pid; GetWindowThreadProcessId(Win32.GetForegroundWindow(), out pid); if (pid != moi) fermeParAutrui = true; };
-            Func<bool> ouvrir = () => { fermeParAutrui = false; attendue = false; choisi = 0; menuOuvertPendantLAction = true; menu.Ouvrir(liste(), x0, 200, 240, quandFerme); Pomper(120); return true; };
+            Action ouvrir = () => { choisi = 0; menuOuvertPendantLAction = true; menu.Ouvrir(liste(), 200, 200, 240, null); Pomper(120); };
             Action<int> touche = vk => { Win32.PostMessage(menu.Hwnd, Win32.WM_KEYDOWN, new IntPtr(vk), IntPtr.Zero); Pomper(60); };
             try
             {
-                for (int k = 0; k < 3; k++)
-                {
-                    ouvrir();
-                    bool aucun = SousMenuVisible() == IntPtr.Zero;
-                    touche(VK_BAS); touche(VK_DROITE);
-                    bool ouvert = Attendre(() => SousMenuVisible() != IntPtr.Zero);
-                    var enfant = SousMenuVisible();
-                    Win32.RECT re = new Win32.RECT(), rp = new Win32.RECT();
-                    if (enfant != IntPtr.Zero) { GetWindowRect(enfant, out re); GetWindowRect(menu.Hwnd, out rp); }
-                    touche(VK_BAS); attendue = true; touche(VK_ENTREE);
-                    bool ferme = Attendre(() => !menu.Ouvert && SousMenuVisible() == IntPtr.Zero);
-                    if (fermeParAutrui && k < 2) { Console.WriteLine("Rejoué : menu fermé par une fenêtre d'un autre programme"); continue; }
-                    Verifier(aucun, "menu : aucun sous-menu à l'ouverture");
-                    Verifier(ouvert, "menu : → sur « Taille › » ouvre son sous-menu");
-                    Verifier(enfant != IntPtr.Zero && Math.Abs(re.Left - (rp.Right - Theme.SousMenuChevauchement)) <= 1 && Math.Abs(re.Top - rp.Top) <= 1,
-                        "menu : le sous-menu se pose contre le bord droit, sa première ligne en face de la ligne mère (" + re.Left + "," + re.Top + " ; menu " + rp.Right + "," + rp.Top + ")");
-                    Egal(2, choisi, "menu : le clavier passe au sous-menu, Entrée choisit sa ligne");
-                    Verifier(ferme, "menu : choisir dans le sous-menu ferme les deux menus");
-                    // Le menu doit être fermé avant que l'action parte, car elle peut ouvrir une fenêtre ou
-                    // un autre menu.
-                    Verifier(!menuOuvertPendantLAction, "menu : choisir dans le sous-menu ferme le menu racine avant l'action");
-                    break;
-                }
+                ouvrir();
+                bool aucun = SousMenuVisible() == IntPtr.Zero;
+                touche(VK_BAS); touche(VK_DROITE);
+                bool ouvert = Attendre(() => SousMenuVisible() != IntPtr.Zero);
+                var enfant = SousMenuVisible();
+                Win32.RECT re = new Win32.RECT(), rp = new Win32.RECT();
+                if (enfant != IntPtr.Zero) { GetWindowRect(enfant, out re); GetWindowRect(menu.Hwnd, out rp); }
+                touche(VK_BAS); touche(VK_ENTREE);
+                bool ferme = Attendre(() => !menu.Ouvert && SousMenuVisible() == IntPtr.Zero);
+                Verifier(aucun, "menu : aucun sous-menu à l'ouverture");
+                Verifier(ouvert, "menu : → sur « Taille › » ouvre son sous-menu");
+                Verifier(enfant != IntPtr.Zero && Math.Abs(re.Left - (rp.Right - Theme.SousMenuChevauchement)) <= 1 && Math.Abs(re.Top - rp.Top) <= 1,
+                    "menu : le sous-menu se pose contre le bord droit, sa première ligne en face de la ligne mère (" + re.Left + "," + re.Top + " ; menu " + rp.Right + "," + rp.Top + ")");
+                Egal(2, choisi, "menu : le clavier passe au sous-menu, Entrée choisit sa ligne");
+                Verifier(ferme, "menu : choisir dans le sous-menu ferme les deux menus");
+                // Le menu doit être fermé avant que l'action parte, car elle peut ouvrir une fenêtre ou
+                // un autre menu.
+                Verifier(!menuOuvertPendantLAction, "menu : choisir dans le sous-menu ferme le menu racine avant l'action");
 
-                for (int k = 0; k < 3; k++)
-                {
-                    ouvrir();
-                    touche(VK_BAS); touche(VK_DROITE); touche(VK_GAUCHE);
-                    bool referme = Attendre(() => menu.Ouvert && SousMenuVisible() == IntPtr.Zero);
-                    touche(VK_BAS); attendue = true; touche(VK_ENTREE);
-                    if (fermeParAutrui && k < 2) { Console.WriteLine("Rejoué : menu fermé par une fenêtre d'un autre programme"); continue; }
-                    Verifier(referme, "menu : ← referme le sous-menu, le menu reste ouvert");
-                    Egal(9, choisi, "menu : après ←, les flèches reviennent au menu");
-                    break;
-                }
+                ouvrir();
+                touche(VK_BAS); touche(VK_DROITE); touche(VK_GAUCHE);
+                bool referme = Attendre(() => menu.Ouvert && SousMenuVisible() == IntPtr.Zero);
+                touche(VK_BAS); touche(VK_ENTREE);
+                Verifier(referme, "menu : ← referme le sous-menu, le menu reste ouvert");
+                Egal(9, choisi, "menu : après ←, les flèches reviennent au menu");
 
-                for (int k = 0; k < 3; k++)
-                {
-                    ouvrir();
-                    touche(VK_BAS); touche(VK_DROITE);
-                    bool rouvert = Attendre(() => SousMenuVisible() != IntPtr.Zero);
-                    attendue = true; menu.Fermer();
-                    Pomper(100);
-                    bool fermes = Attendre(() => SousMenuVisible() == IntPtr.Zero);
-                    if (fermeParAutrui && k < 2) { Console.WriteLine("Rejoué : menu fermé par une fenêtre d'un autre programme"); continue; }
-                    Verifier(rouvert, "menu : sous-menu rouvert");
-                    Verifier(fermes, "menu : fermer le menu ferme son sous-menu");
-                    break;
-                }
+                ouvrir();
+                touche(VK_BAS); touche(VK_DROITE);
+                bool rouvert = Attendre(() => SousMenuVisible() != IntPtr.Zero);
+                menu.Fermer();
+                Pomper(100);
+                bool fermes = Attendre(() => SousMenuVisible() == IntPtr.Zero);
+                Verifier(rouvert, "menu : sous-menu rouvert");
+                Verifier(fermes, "menu : fermer le menu ferme son sous-menu");
             }
             finally { menu.Dispose(); }
         }

@@ -30,6 +30,7 @@ namespace Design.Essais
         [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr h, int objet, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out object o);
 
         // Une autre fenêtre qui prend la main fermerait le menu au milieu de la lecture.
+        // Reste ouvert quand un autre programme passe devant pendant l'essai.
         sealed class MenuTenu : Menu { protected override void Desactivee() { } }
 
         static void LectureDuMenu()

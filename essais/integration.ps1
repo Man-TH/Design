@@ -17,6 +17,7 @@ if ($enMarche.Count -gt 0) { throw "Essais.exe en marche ($(@($enMarche | ForEac
 $journal = Join-Path (Split-Path -Parent $Exe) 'donnees\journal.txt'
 . (Join-Path $PSScriptRoot 'lignes_journal.ps1')
 . (Join-Path $PSScriptRoot 'fenetre_etrangere.ps1')
+ExigerEcran
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing, System.Windows.Forms -TypeDefinition @'
@@ -214,6 +215,18 @@ public static class W {
       return n;
     }
   }
+  public static string Classe(IntPtr h) { var c = new StringBuilder(64); GetClassName(h, c, 64); return c.ToString(); }
+  // Fenêtres de programmes ouvertes et non réduites, sans celles de Design ni le bureau. Une application en sommeil garde
+  // une fenêtre « visible » que Windows voile : la rouvrir la montrerait.
+  [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int LireVoile(IntPtr h, int a, out int v, int t);
+  static bool Voilee(IntPtr h) { int v; return LireVoile(h, 14, out v, 4) == 0 && v != 0; }
+  public static IntPtr[] Ouvertes() {
+    var r = new System.Collections.Generic.List<IntPtr>();
+    EnumWindows((h, l) => { var t = new StringBuilder(64); GetWindowText(h, t, 64); string c = Classe(h);
+      if (IsWindowVisible(h) && !IsIconic(h) && !Voilee(h) && t.Length > 0 && c != "Design.Surface" && c != "Progman" && c != "WorkerW" && c != "Shell_TrayWnd") r.Add(h);
+      return true; }, IntPtr.Zero);
+    return r.ToArray();
+  }
   // Vrai si un fil de ce processus tient la souris par la fenêtre du glisser-déposer de Windows : un glisser y est resté
   // en cours (vu : chaque passage de la souris sur le dock lui annonçait alors un dépôt).
   [StructLayout(LayoutKind.Sequential)] struct GTI { public int cbSize, flags; public IntPtr active, focus, capture, menu, taille, caret; public R rc; }
@@ -290,7 +303,7 @@ $script:echecs = 0; $script:reussis = 0; $script:nonJuges = 0; $script:enfantsEs
 function Verifier($condition, [string]$quoi) { [W]::Surveiller(); if ($condition -is [array]) { throw "Verifier : condition à plusieurs valeurs : $quoi" }; $condition = [bool]$condition;
   # Affiché et non rendu, pour ne pas se mêler à la valeur de la fonction appelante.
   if ($condition) { $script:reussis++ } else {
-    $script:echecs++; Write-Host "ÉCHEC : $quoi"
+    ExigerEcran; $script:echecs++; Write-Host "ÉCHEC : $quoi"
     if (-not $script:sectionEnEchec) { $script:sectionEnEchec = $script:sectionEnCours; Write-Host "Section en échec : $script:sectionEnCours" }
     if ($ArretAuPremierEchec) { throw "Arrêt au premier échec : $quoi" }
   }
@@ -1668,12 +1681,12 @@ try {
   $secret = New-Object System.Windows.Forms.DataObject
   $secret.SetData([System.Windows.Forms.DataFormats]::UnicodeText, 'motdepasse-essai')
   $secret.SetData('ExcludeClipboardContentFromMonitorProcessing', (New-Object System.IO.MemoryStream (, [byte[]](0, 0, 0, 0))))
-  [System.Windows.Forms.Clipboard]::SetDataObject($secret, $true); Pomper 1200
+  [System.Windows.Forms.Clipboard]::SetDataObject($secret, $true, 20, 250); Pomper 1200
   Verifier (@(@(LignesDepuis $journal $n) -match 'Île : copie').Count -eq 0) 'copie marquée « à ne pas surveiller » : rien annoncé'
   Verifier ([W]::LargeurSombre($cx, $ySous) -le 135) 'copie protégée : l''île reste vide'
 
   $n = (LignesDe $journal).Count
-  [System.Windows.Forms.Clipboard]::SetText('Rendez-vous jeudi à 15 h')
+  [System.Windows.Forms.Clipboard]::SetDataObject('Rendez-vous jeudi à 15 h', $true, 20, 250)
   Verifier (Attendre { $l = [W]::LargeurSombre($cx, $ySous); $l -ge 181 -and $l -le 187 } 2000) "copie : île compacte, 184 px ($([W]::LargeurSombre($cx, $ySous)) px)"
   # Le journal note la copie sans son texte.
   $depuis = @(LignesDepuis $journal $n)
@@ -1735,7 +1748,8 @@ try {
   try { [BarreEssai]::Progres($devant.Handle, 0, 0) } catch { }
   $devant.Close(); $devant.Dispose(); $blanc.Close(); $blanc.Dispose(); Pomper 100
   if (Test-Path -LiteralPath $captureEssai) { Remove-Item -LiteralPath $captureEssai }
-  if ($pressePapiersAvant.GetFormats($false).Count -gt 0) { [System.Windows.Forms.Clipboard]::SetDataObject($pressePapiersAvant, $true) } else { [System.Windows.Forms.Clipboard]::Clear() }
+  # Un autre programme peut tenir le presse-papiers un instant : on réessaie cinq secondes avant de renoncer.
+  if ($pressePapiersAvant.GetFormats($false).Count -gt 0) { [System.Windows.Forms.Clipboard]::SetDataObject($pressePapiersAvant, $true, 20, 250) } else { [System.Windows.Forms.Clipboard]::Clear() }
   [W]::Aller(960, 600)
 }
 
@@ -1976,6 +1990,23 @@ else {
       Attendre { -not [W]::IsWindowVisible((Fenetre 'Design.Menu')) } 1000 | Out-Null
     } else { Verifier $false 'clic droit sur une carte : son menu s''ouvre' }
   } finally { [W]::Combinaison(0x5B, 0x44); Pomper 500 }
+
+  # Bureau déjà au premier plan : Win+D le fait passer devant tout sans annoncer de premier plan. Les cartes restent
+  # visibles.
+  $ouvertes = [W]::Ouvertes()
+  $xc = [int](([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width) / 2); $yc = [int](([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height) / 2)
+  try {
+    foreach ($h in $ouvertes) { [W]::ShowWindow($h, 7) | Out-Null }
+    Pomper 800
+    if ([W]::Classe([W]::RacineSous($xc, $yc)) -notin 'Progman', 'WorkerW') { "Non vérifié : Win+D depuis le bureau (sous la souris : $([W]::Sous($xc, $yc)))" }
+    else {
+      [W]::Clic($xc, $yc); Pomper 500
+      foreach ($i in 1, 2) {
+        [W]::Combinaison(0x5B, 0x44); Pomper 700
+        Verifier (Attendre { [W]::RacineSous($xg, $yg) -eq $gauche -and [W]::RacineSous($xd, $yd) -eq $droite } 3000) "Win+D depuis le bureau, fois $i : les widgets restent visibles (sous les cartes : $([W]::Sous($xg, $yg)), $([W]::Sous($xd, $yd)))"
+      }
+    }
+  } finally { foreach ($h in $ouvertes) { if ([W]::IsIconic($h)) { [W]::ShowWindow($h, 9) | Out-Null } }; Pomper 500 }
 }
 
 }

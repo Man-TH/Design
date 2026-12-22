@@ -8,7 +8,7 @@ namespace Design.Essais
     // Seules les fenêtres de l'essai sont déplacées.
     public static partial class Lanceur
     {
-        static void AuDessusDuMac()
+        static void AuDessusDesFenetres()
         {
             const long TOP = 0x8;
             // Une fenêtre marquée d'une autre application cède ; chaque condition manquante la garde.

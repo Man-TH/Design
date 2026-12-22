@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Threading;
 using Design.Interface;
 using Design.Natif;
@@ -119,7 +120,7 @@ namespace Design.Essais
         {
             var place = new Win32.RECT(0, 0, 1920, 1080);
             IntPtr h = Win32.CreateWindowEx(0, "STATIC", "Essai bande", 0x80000000, -3000, -3000, 10, 10, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
-            var ecarter = BarreReservee.Ecarter; var revenir = BarreReservee.Revenir; var annoncer = BarreReservee.Annoncer; var appeler = BarreReservee.Appeler;
+            var ecarter = BarreReservee.Ecarter; var revenir = BarreReservee.Revenir; var annoncer = BarreReservee.Annoncer; var appeler = BarreReservee.Appeler; var interceptee = BarreReservee.Interceptee;
             var suite = new List<string>();
             int ici = Thread.CurrentThread.ManagedThreadId, ailleurs = 0, hauteur = 0, repondues = 0;
             var reponse = new ManualResetEvent(false);
@@ -161,6 +162,27 @@ namespace Design.Essais
                 Egal("<2>", string.Join("", suite), "bande : place inchangée, une question et rien d'autre");
                 b.Retirer(); b.Positionner(); BarreReservee.Attendre();
                 Egal("<2><1>!", string.Join("", suite), "bande : retirée, elle ne se replace plus");
+
+                // Demande interceptée par notre fausse barre : on s'écarte de nouveau et on la refait, sans tourner sans fin.
+                int refus = 2;
+                BarreReservee.Interceptee = delegate { return refus-- > 0; };
+                lock (suite) suite.Clear();
+                BarreReservee.Demander(Win32.ABM_SETPOS, new Win32.APPBARDATA());
+                Egal("<3<3<3>!", string.Join("", suite), "bande : une demande interceptée est refaite jusqu'à passer");
+                refus = int.MaxValue; lock (suite) suite.Clear();
+                BarreReservee.Demander(Win32.ABM_SETPOS, new Win32.APPBARDATA());
+                Egal(5, suite.FindAll(s => s == "3").Count, "bande : toujours interceptée, elle abandonne");
+                BarreReservee.Interceptee = null;
+                IntPtr demande = Marshal.AllocHGlobal(8);
+                try
+                {
+                    Marshal.WriteInt32(demande, 0, 40); Marshal.WriteInt32(demande, 4, h.ToInt32());
+                    Verifier(ZoneNotification.DeNous(demande, 8), "bande : notre demande est reconnue par sa fenêtre");
+                    Verifier(!ZoneNotification.DeNous(demande, 4), "bande : demande tronquée, pas la nôtre");
+                    Marshal.WriteInt32(demande, 4, Win32.FindWindow("Progman", null).ToInt32());
+                    Verifier(!ZoneNotification.DeNous(demande, 8), "bande : la demande d'un autre programme est relayée");
+                }
+                finally { Marshal.FreeHGlobal(demande); }
                 // Attendre laisse passer les messages envoyés à nos fenêtres : sans cela, chacun attendrait l'autre.
                 var t = Stopwatch.StartNew();
                 bool fini = FilBarres.Attendre(delegate { Win32.SetWindowPos(h, IntPtr.Zero, -3000, -3000, 20, 20, Win32.SWP_NOACTIVATE); }, 1500);
@@ -170,7 +192,7 @@ namespace Design.Essais
             }
             finally
             {
-                BarreReservee.Ecarter = ecarter; BarreReservee.Revenir = revenir; BarreReservee.Annoncer = annoncer; BarreReservee.Appeler = appeler;
+                BarreReservee.Ecarter = ecarter; BarreReservee.Revenir = revenir; BarreReservee.Annoncer = annoncer; BarreReservee.Appeler = appeler; BarreReservee.Interceptee = interceptee;
                 Win32.DestroyWindow(h);
             }
         }
@@ -697,7 +719,7 @@ namespace Design.Essais
             Egal(80f, Menu.Devoiler(200, new RectF(0, 100, 100, 127), 400, 1000), "menu long : une ligne plus haut se montre sous la bande");
 
             Mouvement.Forcer(false);
-            var menu = new Menu(); int choisi = -1; var l = new List<ElementMenu>();
+            var menu = new MenuTenu(); int choisi = -1; var l = new List<ElementMenu>();
             for (int i = 0; i < 90; i++) { int n = i; l.Add(ElementMenu.Ligne("Ligne " + i, null, delegate { choisi = n; })); }
             try
             {
@@ -726,7 +748,7 @@ namespace Design.Essais
         static void CurseurDuMenu()
         {
             Mouvement.Forcer(true);
-            var menu = new Menu();
+            var menu = new MenuTenu();
             float valeur = .2f; int voisin = 0;
             menu.Voisin = delegate(int p) { voisin = p; };
             var ligne = ElementMenu.Curseur("Volume", new Reglette { Lire = () => valeur, Ecrire = v => valeur = v, Dire = v => (int)Math.Round(v * 100) + " %" });
