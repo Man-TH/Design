@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using Design.Natif;
 using Design.Interface;
@@ -27,6 +28,7 @@ namespace Design.Widgets
         {
             List<Processus.Groupe> g;
             lock (releve) g = releve.Relever();
+            foreach (var ordre in new[] { ParProcesseur, ParMemoire }) foreach (var x in Premiers(g, ordre, CARTE)) Nommer(x);
             lock (this) { groupes = g; premier = false; }
         }
 
@@ -38,7 +40,12 @@ namespace Design.Widgets
             return c.GetRange(0, Math.Min(n, c.Count));
         }
 
-        static string NomLisible(string n) { return n.Length == 0 ? n : char.ToUpper(n[0]) + n.Substring(1); }
+        static readonly Comparison<Processus.Groupe> ParProcesseur = (a, b) => b.Processeur.CompareTo(a.Processeur), ParMemoire = (a, b) => b.Memoire.CompareTo(a.Memoire);
+
+        // Le nom que l'éditeur donne à son application (« Microsoft Edge » plutôt que « msedge »), lu une fois par processus.
+        readonly ConcurrentDictionary<string, string> noms = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        void Nommer(Processus.Groupe g) { noms.GetOrAdd(g.Nom, n => ApplicationActive.NomAffiche(Win32.CheminProcessus(g.Pid), n)); }
+        string NomLisible(string n) { string v; return noms.TryGetValue(n, out v) ? v : ApplicationActive.NomDepuis(null, n); }
 
         public const int CARTE = 4;   // applications dans la carte de la mémoire
 
@@ -49,13 +56,13 @@ namespace Design.Widgets
             List<Processus.Groupe> g; bool p;
             lock (this) { g = groupes; p = premier; }
             float l = (s.L - 16) / 2;
-            Colonne(s, s.G, l, Langue.T("PROCESSEUR", "CPU"), p ? null : Premiers(g, (a, b) => b.Processeur.CompareTo(a.Processeur), MAX), x => x.Processeur, x => EtatPoste.Pourcent((float)x.Processeur), Theme.Orange, Theme.Jaune);
+            Colonne(s, s.G, l, Langue.T("PROCESSEUR", "CPU"), p ? null : Premiers(g, ParProcesseur, MAX), x => x.Processeur, x => EtatPoste.Pourcent((float)x.Processeur), Theme.Orange, Theme.Jaune);
             s.P.Segment(s.G + l + 8, s.H + 4, s.G + l + 8, s.B, 1, Theme.Texte.Opacite(.10f));
             float x0 = s.G + l + 16;
             s.Texte(Langue.T("MÉMOIRE", "MEMORY"), x0, s.H - 2, l, Theme.WidgetLegendeGras, Theme.Rose);
             var zone = new RectF(x0, s.H + 18, s.D, s.B);
             if (p) { s.Squelette(new RectF(zone.G, zone.H, zone.G + (zone.D - zone.G) * .6f, zone.B), Theme.Violet, .18f); s.Squelette(new RectF(zone.G + (zone.D - zone.G) * .6f + 3, zone.H, zone.D, zone.B), Theme.Violet, .10f); return; }
-            var m = Premiers(g, (a, b) => b.Memoire.CompareTo(a.Memoire), CARTE);
+            var m = Premiers(g, ParMemoire, CARTE);
             var poids = m.ConvertAll(x => (double)x.Memoire);
             var cases = Carte(poids, zone, 3);
             for (int i = 0; i < cases.Count; i++)
@@ -99,7 +106,7 @@ namespace Design.Widgets
             return r;
         }
 
-        static void Colonne(Scene s, float x, float l, string titre, List<Processus.Groupe> liste, Func<Processus.Groupe, double> mesure, Func<Processus.Groupe, string> valeur, Couleur c0, Couleur c1)
+        void Colonne(Scene s, float x, float l, string titre, List<Processus.Groupe> liste, Func<Processus.Groupe, double> mesure, Func<Processus.Groupe, string> valeur, Couleur c0, Couleur c1)
         {
             s.Texte(titre, x, s.H - 2, l, Theme.WidgetLegendeGras, c1);
             float y = s.H + 20, h = (s.B - y) / MAX;

@@ -8,7 +8,7 @@ namespace Design.Natif
     // Les processus de même nom sont regroupés, ce qui réunit ceux d'un navigateur.
     public sealed class Processus
     {
-        public sealed class Groupe { public string Nom; public double Processeur; public ulong Memoire; }
+        public sealed class Groupe { public string Nom; public int Pid; public double Processeur; public ulong Memoire; }
 
         IntPtr tampon = IntPtr.Zero;
         int taille;
@@ -38,7 +38,7 @@ namespace Design.Natif
                     long t = Marshal.ReadInt64(e + 40) + Marshal.ReadInt64(e + 48);   // utilisateur + noyau, en 100 ns
                     ulong prive = (ulong)Marshal.ReadInt64(e + 8);
                     Groupe g;
-                    if (!groupes.TryGetValue(n, out g)) { g = new Groupe { Nom = n }; groupes[n] = g; }
+                    if (!groupes.TryGetValue(n, out g)) { g = new Groupe { Nom = n, Pid = (int)pid }; groupes[n] = g; }
                     g.Memoire += prive;
                     long s; temps.TryGetValue(n, out s); temps[n] = s + t;
                 }

@@ -88,9 +88,9 @@ namespace Design.Widgets
                     // Trois menus : avec sous-menu ouvert, avec raccourcis, avec ligne inactive.
                     var tailles = new List<ElementMenu> { ElementMenu.Case(Langue.T("Petit", "Small"), false, Rien), ElementMenu.Case(Langue.T("Moyen", "Medium"), true, Rien), ElementMenu.Case(Langue.T("Grand", "Large"), false, Rien) };
                     var widget = new List<ElementMenu> {
-                        ElementMenu.Sous(Langue.T("Taille", "Size"), "", tailles), ElementMenu.Ligne(Langue.T("Supprimer le widget", "Remove widget"), null, "\uE74D", Rien), ElementMenu.Separation(),
+                        ElementMenu.Sous(Langue.T("Taille", "Size"), "", tailles), ElementMenu.Ligne(Langue.T("Retirer ce widget", "Remove this widget"), null, "\uE74D", Rien), ElementMenu.Separation(),
                         ElementMenu.Ligne(Langue.T("Ajouter des widgets…", "Add widgets…"), null, "\uE710", Rien),
-                        ElementMenu.Ligne(Langue.T("Disposition d’origine", "Reset layout"), null, "", Rien), ElementMenu.Ligne(Langue.T("Retirer les widgets du bureau", "Remove widgets from desktop"), null, "", Rien) };
+                        ElementMenu.Ligne(Langue.T("Disposition d’origine", "Reset layout"), null, "", Rien), ElementMenu.Ligne(Langue.T("Masquer les widgets", "Hide widgets"), null, "", Rien) };
                     widget[0].Detail = Langue.T("Moyen", "Medium"); widget[1].Danger = true;
                     var fenetre = new List<ElementMenu> {
                         ElementMenu.Entete(Langue.T("Fenêtre", "Window")), ElementMenu.Ligne(Langue.T("Réduire", "Minimize"), "Win+Bas", Rien), ElementMenu.Ligne(Langue.T("Agrandir", "Maximize"), "Win+Haut", Rien),

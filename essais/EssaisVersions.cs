@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Design.Natif;
 
 namespace Design.Essais
@@ -106,7 +107,20 @@ namespace Design.Essais
             var builds = new Dictionary<int, int> { { 1, 10240 }, { 2, 10586 }, { 3, 14393 }, { 4, 15063 }, { 5, 16299 }, { 6, 17134 }, { 7, 17763 }, { 8, 18362 } };
             string erreurs;
             Dictionary<string, string> origines;
-            var contrats = ContratsWinRT(out erreurs, out origines);
+            // Le décor ne naît que sur une plaque de verre, et Windows n'en accorde qu'à partir de la build 22000 : lui seul peut
+            // employer des membres plus récents que le plancher.
+            Func<MethodBase, bool> decor = m => { for (var t = m.DeclaringType; t != null; t = t.DeclaringType) if (t == typeof(Decor) || t.Name == "Atmosphere" || t.Name == "Jauges") return true; return false; };
+            var createurs = new List<string>();
+            foreach (var x in InstructionsDuProgramme())
+            {
+                if (x.Item2.OperandType == System.Reflection.Emit.OperandType.InlineString || decor(x.Item1) || x.Item2 != System.Reflection.Emit.OpCodes.Newobj) continue;
+                MethodBase c;
+                try { c = x.Item1.Module.ResolveMethod(x.Item3, x.Item1.DeclaringType.IsGenericType ? x.Item1.DeclaringType.GetGenericArguments() : null, x.Item1.IsGenericMethod ? x.Item1.GetGenericArguments() : null); }
+                catch (Exception) { continue; }
+                if (c.DeclaringType == typeof(Decor)) createurs.Add(x.Item1.DeclaringType.Name);
+            }
+            Egal("Plaque", string.Join(" ", createurs), "plancher : seule une plaque de verre accordée par Windows crée un décor");
+            var contrats = ContratsWinRT(m => !decor(m), out erreurs, out origines);
             Egal("", erreurs, "plancher : chaque membre WinRT employé se résout");
             int universel; contrats.TryGetValue("UniversalApiContract", out universel);
             Verifier(universel >= 1, "plancher : relevé des contrats WinRT lu (UniversalApiContract " + universel + ")");

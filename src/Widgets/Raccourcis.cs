@@ -112,7 +112,7 @@ namespace Design.Widgets
         public override void Peindre(Scene s)
         {
             s.Fond(new Couleur(0x1A, 0x1C, 0x22, .90f), new Couleur(0x0C, 0x0D, 0x11, .94f), 0);
-            int colonnes = 2, rangees = s.Petit ? 2 : s.Grand ? 4 : 3;
+            int colonnes = 2, rangees = s.Petit ? 2 : !s.Grand ? 3 : Math.Max(2, Math.Min(4, (liens.Count + 1) / 2));
             const float E = 8;
             var z = new RectF(s.Cadre.G + Theme.WidgetMargeSerree, s.Cadre.H + Theme.WidgetMargeSerree, s.Cadre.D - Theme.WidgetMargeSerree, s.Cadre.B - Theme.WidgetMargeSerree);
             float lt = (z.D - z.G - (colonnes - 1) * E) / colonnes, ht = (z.B - z.H - (rangees - 1) * E) / rangees;

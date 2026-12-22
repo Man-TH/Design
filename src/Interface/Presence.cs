@@ -38,13 +38,12 @@ namespace Design.Interface
         bool Reductible { get { return volet.Largeur * volet.Hauteur <= SURFACE_REDUITE; } }
 
         readonly Volet volet;
-        readonly OmbreVolet ombre;
         FantomeVolet fantome;
         float temps, departOpacite, departEchelle, echelle, px, py;
         float opacite, reprise;   // opacité posée ; celle d'une sortie interrompue
         bool entre, sort;
 
-        public Presence(Volet volet, OmbreVolet ombre) { this.volet = volet; this.ombre = ombre; }
+        public Presence(Volet volet) { this.volet = volet; }
 
         public bool Sort { get { return sort; } }
 
@@ -97,7 +96,7 @@ namespace Design.Interface
             float o = opacite = departOpacite * (1 - s * s), e = departEchelle + ((Reductible ? Math.Min(departEchelle, ECHELLE_SORTIE) : departEchelle) - departEchelle) * s;
             if (volet.GarderMontree) volet.Presenter(o, e, px, py);
             else { fantome.Presenter(o, e, px, py); volet.PresenterVerre(o, e, px, py); }
-            ombre.Presenter(o * o, 1, 0, 0);
+            Ombrer(o * o);
             return true;
         }
 
@@ -105,8 +104,11 @@ namespace Design.Interface
         {
             volet.Presenter(opacite, e, px, py);
             // L'ombre est percée à la taille finale : elle vient après, sinon son bord se verrait autour du volet.
-            ombre.Presenter(opacite * opacite * opacite, 1, 0, 0);
+            Ombrer(opacite * opacite * opacite);
         }
+
+        // Composée par Windows, l'ombre suit le volet d'elle-même.
+        void Ombrer(float opacite) { if (volet.Ombre != null) volet.Ombre.Presenter(opacite, 1, 0, 0); }
 
         // Termine tout de suite ce qui est en cours.
         public void Finir()
@@ -117,8 +119,7 @@ namespace Design.Interface
             Mouvement.Oublier(this);
             if (volet.GarderMontree) { volet.Endormir(); volet.Presenter(1, 1, 0, 0); }
             else { fantome.Rendre(); volet.LacherVerre(); volet.PresenterVerre(1, 1, 0, 0); }
-            ombre.Masquer();
-            ombre.Presenter(1, 1, 0, 0);
+            if (volet.Ombre != null) { volet.Ombre.Masquer(); Ombrer(1); }
             volet.FinSortie();
         }
 

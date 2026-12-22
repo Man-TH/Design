@@ -168,14 +168,14 @@ namespace Design.Widgets
                     taille.Detail = GalerieWidgets.NomTaille(actuelle);
                     l.Add(taille);
                 }
-                var supprimer = ElementMenu.Ligne(Langue.T("Supprimer le widget", "Remove widget"), null, "\uE74D", delegate { Cacher(w); });
+                var supprimer = ElementMenu.Ligne(Langue.T("Retirer ce widget", "Remove this widget"), null, "\uE74D", delegate { Cacher(w); });
                 supprimer.Danger = true;
                 l.Add(supprimer);
                 l.Add(ElementMenu.Separation());
             }
             l.Add(ElementMenu.Ligne(Langue.T("Ajouter des widgets…", "Add widgets…"), null, "\uE710", Galerie));
             l.Add(Disposition().Ligne(Langue.T("Disposition d’origine", "Reset layout"), Langue.T("Reprendre ma disposition", "Restore my layout")));
-            l.Add(ElementMenu.Ligne(Langue.T("Retirer les widgets du bureau", "Remove widgets from desktop"), null, "", delegate { Basculer(false); }));
+            l.Add(ElementMenu.Ligne(Langue.T("Masquer les widgets", "Hide widgets"), null, "", delegate { Basculer(false); }));
             menu.Ouvrir(l, c.X, c.Y, 260, null);
         }
 
@@ -472,9 +472,14 @@ namespace Design.Widgets
         void Juger()
         {
             bool v = false;
-            foreach (var c in cartes.Values) if (Visible(c)) { v = true; break; }
+            var bloc = new HashSet<IntPtr>();
+            foreach (var c in cartes.Values) if (c.Visible) c.Fenetres(bloc);
+            var devant = bloc.Count == 0 ? null : Couverture.Lire(bloc);
+            foreach (var c in cartes.Values)
+                if (c.Visible && c.Widget != null && Couverture.SeVoit(c.Occupee, devant, p => WindowFromPoint(p) == c.Hwnd)) { v = true; break; }
             if (v == vus) return;
             vus = v;
+            if (v) foreach (var c in cartes.Values) c.Vivre();
             // Bureau montré : les icônes ont pu bouger, on les relit.
             if (v) lectureIcones.Demander();
             if (v) Echoir(DateTime.Now);
@@ -486,17 +491,6 @@ namespace Design.Widgets
             if (a.Count != b.Count) return false;
             for (int i = 0; i < a.Count; i++) if (!a[i].Equals(b[i])) return false;
             return true;
-        }
-
-        static bool Visible(Carte c)
-        {
-            if (!c.Visible || c.Widget == null) return false;
-            var o = c.Occupee;
-            int[] xs = { o.Left + 24, (o.Left + o.Right) / 2, o.Right - 24 };
-            for (int y = o.Top + 24; y < o.Bottom; y += 60)
-                foreach (int x in xs)
-                    if (WindowFromPoint(new Win32.POINT { X = x, Y = y }) == c.Hwnd) return true;
-            return false;
         }
 
         // ---------- relectures ----------
@@ -516,7 +510,7 @@ namespace Design.Widgets
                 if (w.Rythme > TimeSpan.Zero && (!prochaine.TryGetValue(w, out t) || t <= maintenant + Avance))
                 {
                     if (w.Lent) LireAPart(w);
-                    else { try { w.Relire(maintenant); aPeindre.Add(w); } catch (Exception e) { Journal.Erreur("Widget " + w.Cle + " : " + e.Message); } }
+                    else { try { Journal.Etape("relevé de " + w.Cle, () => w.Relire(maintenant)); aPeindre.Add(w); } catch (Exception e) { Journal.Erreur("Widget " + w.Cle + " : " + e.Message); } }
                     prochaine[w] = maintenant + w.Rythme;
                 }
                 if (w.SuitLHeure && minute != minuteVue && !aPeindre.Contains(w)) aPeindre.Add(w);
@@ -541,7 +535,7 @@ namespace Design.Widgets
         // glisser dans le bloc : on le vérifie au passage.
         void Rafraichir(ICollection<Widget> widgets)
         {
-            RangerBloc();
+            Journal.Etape("rangement des cartes", () => RangerBloc());
             lectureIcones.Demander();
             foreach (var w in widgets) if (!aRepeindre.Contains(w)) aRepeindre.Add(w);
             Avancer();
@@ -570,7 +564,7 @@ namespace Design.Widgets
                 var w = aRepeindre[0]; Carte c;
                 aRepeindre.RemoveAt(0);
                 if (!montres.Contains(w) || !cartes.TryGetValue(w, out c) || !c.Visible) continue;
-                c.Redessiner();
+                Journal.Etape("peinture de " + w.Cle, () => c.Redessiner());
                 break;
             }
             if (aDeplacer.Count + aRanger.Count + aRepeindre.Count > 0) { Win32.SetTimer(pilote.Hwnd, new IntPtr(MINUTERIE_SUITE), 10, IntPtr.Zero); return; }
@@ -591,7 +585,7 @@ namespace Design.Widgets
             if (index < 0 || index >= tous.Count) return;
             var w = tous[index];
             Win32.KillTimer(pilote.Hwnd, new IntPtr(MINUTERIE_BASE + index));
-            Juger();
+            Journal.Etape("cartes visibles", Juger);
             if (vus) Echoir(DateTime.Now);
         }
 

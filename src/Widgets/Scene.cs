@@ -13,13 +13,15 @@ namespace Design.Widgets
         public readonly Pinceau P;
         public readonly RectF Cadre;
         public readonly Format Format;
+        readonly Fond fond;   // décrit pour Windows ; nul : tout se peint ici (galerie, versions sans composition)
         readonly string cle;
         readonly Func<string, bool> survolee;
         readonly Action<string, RectF, Action> zone;
         static readonly Dictionary<string, float> lignes = new Dictionary<string, float>();
 
-        public Scene(Pinceau p, RectF cadre, Format format, string cle, Func<string, bool> survolee, Action<string, RectF, Action> zone, IntPtr fenetre = default(IntPtr))
+        public Scene(Pinceau p, RectF cadre, Format format, string cle, Func<string, bool> survolee, Action<string, RectF, Action> zone, IntPtr fenetre = default(IntPtr), Fond fond = null)
         {
+            this.fond = fond;
             Fenetre = fenetre;
             P = p; Cadre = cadre; Format = format; this.cle = cle; this.survolee = survolee; this.zone = zone;
         }
@@ -38,9 +40,17 @@ namespace Design.Widgets
 
         public void Commencer()
         {
+            if (fond != null)
+            {
+                fond.Vider();
+                // Windows laisse passer la souris là où un pixel est vide. Un voile invisible garde la carte entière cliquable.
+                P.RemplirArrondi(Cadre, Rayon, Voile);
+            }
             P.Decouper(Cadre, Rayon);
-            P.Degrade(Cadre, 0, Cadre.H, 0, Cadre.B, new[] { Theme.WidgetFondHaut, Theme.WidgetFondBas }, new[] { 0f, 1f });
+            Fond(Theme.WidgetFondHaut, Theme.WidgetFondBas, 0);
         }
+
+        static readonly Couleur Voile = new Couleur(0, 0, 0, .012f);
 
         // Fond en dégradé de « haut » à « bas ». Angle en degrés : 0 de haut en bas, 45 en diagonale.
         public void Fond(Couleur haut, Couleur bas, float angle)
@@ -54,21 +64,25 @@ namespace Design.Widgets
             float cx = (Cadre.G + Cadre.D) / 2, cy = (Cadre.H + Cadre.B) / 2;
             float dx = (float)Math.Sin(a), dy = (float)Math.Cos(a);
             float demi = Math.Abs(dx) * (Cadre.D - Cadre.G) / 2 + Math.Abs(dy) * (Cadre.B - Cadre.H) / 2;
-            P.Degrade(Cadre, cx - dx * demi, cy - dy * demi, cx + dx * demi, cy + dy * demi, c, pos);
+            float x0 = cx - dx * demi, y0 = cy - dy * demi, x1 = cx + dx * demi, y1 = cy + dy * demi;
+            if (fond != null) fond.Degrade(x0 - Cadre.G, y0 - Cadre.H, x1 - Cadre.G, y1 - Cadre.H, c, pos); else P.Degrade(Cadre, x0, y0, x1, y1, c, pos);
         }
 
         // Halo, en fractions de la carte.
         public void Halo(float fx, float fy, float frx, float fry, Couleur c)
         {
             float l = Cadre.D - Cadre.G, h = Cadre.B - Cadre.H;
-            P.Halo(Cadre.G + fx * l, Cadre.H + fy * h, frx * l, fry * h, c);
+            if (fond != null) fond.Halo(fx * l, fy * h, frx * l, fry * h, c); else P.Halo(Cadre.G + fx * l, Cadre.H + fy * h, frx * l, fry * h, c);
         }
+
+        // Ce qui vit derrière le contenu. Rend faux si rien ne peut l'animer : au widget d'en peindre une image fixe.
+        public bool Animer(Ambiance a, Couleur teinte) { if (fond != null) fond.Animer(a, teinte); return fond != null; }
 
         public void Finir()
         {
-            P.Halo(Cadre.G + (Cadre.D - Cadre.G) * .22f, Cadre.H, (Cadre.D - Cadre.G) * .75f, 46, Theme.WidgetReflet);
+            Halo(.22f, 0, .75f, 46 / (Cadre.B - Cadre.H), Theme.WidgetReflet);
             P.LibererDecoupe();
-            P.ContourDegrade(Cadre, Rayon, 1, Theme.WidgetLisereHaut, Theme.WidgetLisereBas);
+            if (fond == null) P.ContourDegrade(Cadre, Rayon, 1, Theme.WidgetLisereHaut, Theme.WidgetLisereBas);
         }
 
         // ---------- texte ----------
@@ -184,11 +198,14 @@ namespace Design.Widgets
             return yb - 8;
         }
 
+        RectF Local(RectF r) { return new RectF(r.G - Cadre.G, r.H - Cadre.H, r.D - Cadre.G, r.B - Cadre.H); }
+
         // Barre de progression, dégradé de c0 à c1.
         public void Barre(RectF r, float part, Couleur piste, Couleur c0, Couleur c1)
         {
-            Capsule(r, piste);
             part = Borne(part);
+            if (fond != null) { fond.Barre(Local(r), part, piste, c0, c1); return; }
+            Capsule(r, piste);
             if (part <= 0) return;
             float h = r.B - r.H, d = r.G + Math.Max(h, (r.D - r.G) * part);
             P.ArrondiDegrade(new RectF(r.G, r.H, d, r.B), h / 2, r.G, 0, r.D, 0, new[] { c0, c1 }, new[] { 0f, 1f });
@@ -197,6 +214,7 @@ namespace Design.Widgets
         // Anneau : piste sombre, part remplie en dégradé.
         public void Anneau(float cx, float cy, float rayon, float trait, float part, Couleur c0, Couleur c1)
         {
+            if (fond != null) { fond.Anneau(cx - Cadre.G, cy - Cadre.H, rayon, trait, Borne(part), c1.Opacite(.22f), c0, c1); return; }
             P.Arc(cx, cy, rayon, trait, 0, 1, c1.Opacite(.22f), c1.Opacite(.22f));
             if (part > 0) P.Arc(cx, cy, rayon, trait, 0, Math.Max(.005f, Math.Min(1, part)), c0, c1);
         }

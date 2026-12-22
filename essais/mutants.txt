@@ -148,7 +148,7 @@ integration|src\Dock\DockFlottant.cs|DUREE_MASQUER = 240f|DUREE_MASQUER = 1f
 integration|src\Dock\DockFlottant.cs|int fg = (int)Math.Floor(fondG2), fd = (int)Math.Ceiling(fondD2);|int fg = (int)Math.Floor(fondCibleG), fd = (int)Math.Ceiling(fondCibleD);
 integration|src\Dock\DockFlottant.cs|agrandissement = BasculerTaux(agrandissement, actif);|agrandissement = BasculerTaux(agrandissement, true);
 integration|src\Dock\DockFlottant.cs|if (!xCase.TryGetValue(cle, out actuel) \|\| !Visible)|if (!xCase.TryGetValue(cle, out actuel) \|\| true)
-integration|src\Interface\Volet.cs|base("Design.Ombre", false, false, true)|base("Design.Ombre", false, false, false)
+regles|src\Natif\Decor.cs|porteur.Shadow = ombre;|porteur.Shadow = null;
 regles|src\Capsule\Activites.cs|if (pleinEcran) { p.Etat = EtatCapsule.Cachee; return p; }|
 regles|src\Capsule\FormesCapsule.cs|return new FormeCapsule(Theme.CapsuleRentreeL, Theme.CapsuleRentreeH, Theme.CapsuleRentreeHaut, Theme.CapsuleRentreeH / 2f);|return new FormeCapsule(Theme.CapsuleRentreeL, Theme.CapsuleRentreeH, Theme.CapsuleRentreeHaut, Theme.CapsuleRentreeH / 3f);
 regles|src\Capsule\FormesCapsule.cs|if (Math.Abs(Valeur - Cible) < .05f && Math.Abs(Vitesse) < .5f)|if (Math.Abs(Valeur - Cible) < 0f)
@@ -231,7 +231,7 @@ regles|src\Natif\Son.cs|[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")
 regles|src\Interface\Surface.cs|plaque = Plaque.Creer(Win32.Titre(Hwnd) + ".Verre", auFond);|plaque = null;
 regles|src\Natif\Plaque.cs|g.CornerRadius = new Vector2(rayon, rayon);|g.CornerRadius = new Vector2(0, 0);
 regles|src\Interface\Surface.cs|if (plaque != null && !garderVerre) plaque.Masquer();|
-regles|src\Interface\Volet.cs|if (!ombre.Visible) ombre.AfficherSous(Dessous);|if (!ombre.Visible) ombre.Afficher(false);
+regles|src\Interface\Volet.cs|else if (!ombre.Visible) ombre.AfficherSous(Dessous);|else if (!ombre.Visible) ombre.Afficher(false);
 regles|src\Widgets\Notes.cs|if (s.Length == 0) continue;|
 regles|src\Widgets\Notes.cs|if (l.Count >= max) break;|
 regles|src\Widgets\EtatPoste.cs|double g = octets / 1073741824.0;|double g = octets / 1e9;
@@ -326,6 +326,7 @@ regles|src\Widgets\Agenda.cs|if (e.JourneeEntiere) continue;\n                do
 regles|src\Widgets\Agenda.cs|Math.Floor(Math.Max(0, d))|Math.Floor(d)
 regles|src\Widgets\Agenda.cs|Math.Ceiling(Math.Min(24, f))|Math.Ceiling(f)
 regles|src\Widgets\CalendrierDuMois.cs|TotalMinutes / 1440.0|TotalMinutes / 1400.0
+regles|src\Widgets\Calendrier.cs|jour.Date.AddDays(-(((int)jour.DayOfWeek - (int)premier + 7) % 7))|jour.Date.AddDays(-(int)jour.DayOfWeek)
 regles|src\Widgets\Rappels.cs|/ total >= GRAIN_MIN|/ total >= 0
 regles|src\Widgets\Rappels.cs|return total > 0 &&|return
 regles|src\Widgets\Fichiers.cs|if (m >= semaine) return .15f;|
@@ -747,7 +748,7 @@ regles|src\Widgets\Tableau.cs|return maintenant - depuis < REPORT_MAX_MS;|return
 regles|src\Widgets\Tableau.cs|if (!enMouvement) { depuis = -1; return false; }|if (!enMouvement) return false;
 regles|src\Interface\Surface.cs|toile.Effacer(); PoserImage();|PoserImage();
 regles|src\Interface\Surface.cs|Reveiller(!ResteDevant(), Win32.HWND_TOPMOST)|Reveiller(false, Win32.HWND_TOPMOST)
-regles|src\Interface\Volet.cs|base.QuitterEcran(); ombre.QuitterEcran();|ombre.QuitterEcran();
+regles|src\Interface\Volet.cs|base.QuitterEcran(); if (ombre|if (ombre
 regles|src\Interface\Surface.cs|echelle >= 1 && (margeX > 0 \|\| margeY > 0) && cadre.Right|echelle >= 1 && cadre.Right
 regles|src\Dock\DockFlottant.cs|point * (1 + 2.5f * part) / 2f|point / 2f
 regles|src\Natif\Applications.cs|if (r != null \|\| essai == 3) return r;|if (r != null \|\| essai == 1) return r;
@@ -766,3 +767,15 @@ regles|src\Interface\Menu.cs|defile = 0; sens = 0; crans = 0;|sens = 0; crans = 
 regles|src\Interface\Menu.cs|Defiler(defile - n * 3 * LignesMenu.HauteurItem)|Defiler(defile + n * 3 * LignesMenu.HauteurItem)
 regles|src\Barre\MenusBarre.cs|e.Detail = Pinceau.Tronquer(etat, Theme.Raccourci, ETAT_LARGEUR);|e.Detail = etat;
 regles|src\Barre\MenusBarre.cs|if (!string.IsNullOrEmpty(etat)) e.Detail|e.Detail
+regles|src\Interface\Fond.cs|Ajouter(s, Teinte);|
+regles|src\Interface\Fond.cs|couches.Clear(); jauges.Clear();|couches.Clear();
+regles|src\Interface\Fond.cs|&& C1.Meme(j.C1)|
+regles|src\Interface\Fond.cs|return f * f * (3 - 2 * f);|return f;
+regles|src\Natif\Couverture.cs|if (d.Sure) { sure = true; break; }|if (d.Sure) { doute = true; continue; }
+regles|src\Natif\Couverture.cs|(!doute \|\| demander(p))|(!doute)
+regles|src\Natif\Couverture.cs|p.X >= d.Place.Right|p.X > d.Place.Right + 200
+regles|src\Widgets\MeteoDuJour.cs|pluies[i] >= ECLAIRCIE : pluies[i] < PLUIE|pluies[i] >= PLUIE : pluies[i] < PLUIE
+regles|src\Widgets\MeteoDuJour.cs|for (int i = 1; i < heures.Count && i < pluies.Count|for (int i = 0; i < heures.Count && i < pluies.Count
+regles|src\Widgets\Appareils.cs|if (a.Pourcent < FAIBLE) return|if (a.Pourcent <= FAIBLE) return
+regles|src\Widgets\Bureaux.cs|((h - (r - 1) * ECART) / r - LEGENDE) * 16 / 9|((h - (r - 1) * ECART) / r) * 16 / 9
+regles|src\Natif\Applications.cs|n.Length > 4 && n.EndsWith(".exe"|n.EndsWith(".exe"

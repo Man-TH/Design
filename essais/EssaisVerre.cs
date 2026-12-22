@@ -80,14 +80,29 @@ namespace Design.Essais
             finally { g.Dispose(); }
         }
 
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern IntPtr OpenInputDesktop(int drapeaux, bool heriter, int acces);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool CloseDesktop(IntPtr bureau);
+
+        // Le bureau sécurisé de Windows remplace le nôtre : tout pixel se lit noir.
+        static bool EcranLisible()
+        {
+            IntPtr b = OpenInputDesktop(0, false, 1);
+            if (b == IntPtr.Zero) return false;
+            CloseDesktop(b);
+            return true;
+        }
+
         static void Verre()
         {
             // La composition demande un fil STA avec sa file de messages : c'est le fil principal. Un mutex
             // évite deux essais du verre en même temps à l'écran.
+            if (!EcranLisible()) { Console.WriteLine("Non vérifié : verre à l'écran (session verrouillée ou demande d'autorisation de Windows ouverte)"); return; }
             using (var tour = new Mutex(false, "Design.Essai.Verre"))
             {
                 try { tour.WaitOne(); } catch (AbandonedMutexException) { }
-                try { VerreSurSonFil(); }
+                try { VerreSurSonFil(); OmbreEnFenetre(); }
                 finally { tour.ReleaseMutex(); }
             }
         }
@@ -112,24 +127,23 @@ namespace Design.Essais
                 // Dedans, deux cases voisines se fondent.
                 int a = Gris(X + L / 2, Y + H / 2), b = Gris(X + L / 2 + 4, Y + H / 2);
                 Verifier(Math.Abs(a - b) < 16, "verre : l'intérieur est flou (cases voisines " + a + " et " + b + ")");
-                // Dans l'ordre : le volet, sa plaque, son ombre, sans rien entre eux.
+                // L'ombre se voit sous le volet.
+                int sousVolet = Clair(X + L / 2, Y + H + 5), avantDroite = Clair(X + L + 30, Y + H + 14);
+                Verifier(sousVolet < 235, "verre : l'ombre assombrit ce qui est sous le volet (case blanche à " + sousVolet + ")");
+                // Dans l'ordre : le volet puis sa plaque, sans rien entre eux.
                 IntPtr dessous = GetWindow(volet.Hwnd, GW_HWNDNEXT);
                 Verifier(dessous == volet.Dessous && dessous != volet.Hwnd, "verre : la plaque est juste sous le volet");
                 var c = new System.Text.StringBuilder(64); GetClassName(dessous, c, 64);
                 Egal("Design.Verre", c.ToString(), "verre : la fenêtre sous le volet est sa plaque");
-                Egal("Design.Ombre", Win32.Titre(GetWindow(dessous, GW_HWNDNEXT)), "verre : l'ombre est juste sous la plaque, jamais devant");
-                // Volet déplacé : la plaque et l'ombre suivent, dans le même ordre.
-                IntPtr ombreH = GetWindow(dessous, GW_HWNDNEXT);
-                Win32.RECT av, ao;
-                GetWindowRect(ombreH, out ao);
+                // Volet déplacé : la plaque et l'ombre suivent.
                 volet.Bouger(X + 37, Y + 11);
                 Pomper(100);
-                Win32.RECT rv, ro;
-                GetWindowRect(volet.Hwnd, out rv); GetWindowRect(ombreH, out ro);
-                av = rv;
-                Verifier(rv.Left == X + 37 && rv.Top == Y + 11 && volet.X == X + 37 && volet.Y == Y + 11, "verre : volet déplacé à sa place (" + av.Left + "," + av.Top + ")");
-                Verifier(ro.Left - ao.Left == 37 && ro.Top - ao.Top == 11, "verre : son ombre l'a suivi du même pas (" + (ro.Left - ao.Left) + "," + (ro.Top - ao.Top) + ")");
-                Verifier(GetWindow(volet.Hwnd, GW_HWNDNEXT) == volet.Dessous && GetWindow(volet.Dessous, GW_HWNDNEXT) == ombreH, "verre : après déplacement, plaque puis ombre toujours juste sous le volet");
+                Win32.RECT rv;
+                GetWindowRect(volet.Hwnd, out rv);
+                Verifier(rv.Left == X + 37 && rv.Top == Y + 11 && volet.X == X + 37 && volet.Y == Y + 11, "verre : volet déplacé à sa place (" + rv.Left + "," + rv.Top + ")");
+                int apresDroite = Clair(X + L + 30, Y + H + 14);
+                Verifier(apresDroite < avantDroite - 10, "verre : son ombre l'a suivi (" + avantDroite + " puis " + apresDroite + ")");
+                Verifier(GetWindow(volet.Hwnd, GW_HWNDNEXT) == volet.Dessous, "verre : après déplacement, la plaque est toujours juste sous le volet");
                 // Point couvert par la nouvelle place seulement : flou si la plaque a suivi.
                 int dans = Gris(X + 37 + L - 16, Y + 11 + H / 2), dans2 = Gris(X + 37 + L - 12, Y + 11 + H / 2);
                 Verifier(Math.Abs(dans - dans2) < 16, "verre : la plaque a suivi, le bord neuf est flou (" + dans + " et " + dans2 + ")");
@@ -150,6 +164,34 @@ namespace Design.Essais
             finally { volet.Dispose(); damier.Dispose(); }
         }
 
+        // Windows 10 refuse la plaque : l'ombre a sa propre fenêtre, juste sous le volet, et le suit.
+        static void OmbreEnFenetre()
+        {
+            const int X = 300, Y = 300, L = 240, H = 96;
+            var refus = typeof(Plaque).GetField("refusNote", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            bool avant = (bool)refus.GetValue(null);
+            refus.SetValue(null, true);
+            var volet = new VoletEssai();
+            try
+            {
+                volet.Ouvrir(X, Y, L, H); Pomper(300);
+                IntPtr ombre = GetWindow(volet.Hwnd, GW_HWNDNEXT);
+                Verifier(volet.Dessous == volet.Hwnd, "ombre en fenêtre : aucune plaque");
+                Egal("Design.Ombre", Win32.Titre(ombre), "ombre en fenêtre : juste sous le volet");
+                Win32.RECT a, b, v;
+                Win32.GetWindowRect(ombre, out a);
+                volet.Bouger(X + 37, Y + 11); Pomper(60);
+                Win32.GetWindowRect(ombre, out b);
+                Win32.GetWindowRect(volet.Hwnd, out v);
+                Verifier(v.Left == X + 37 && v.Top == Y + 11, "ombre en fenêtre : le volet va où on le pose (" + v.Left + "," + v.Top + ")");
+                Verifier(b.Left - a.Left == 37 && b.Top - a.Top == 11, "ombre en fenêtre : suit du même pas (" + (b.Left - a.Left) + "," + (b.Top - a.Top) + ")");
+                Verifier(GetWindow(volet.Hwnd, GW_HWNDNEXT) == ombre, "ombre en fenêtre : toujours juste sous le volet");
+                volet.Fermer(); Pomper(300);
+                Verifier(!IsWindowVisible(ombre), "ombre en fenêtre : disparaît avec le volet");
+            }
+            finally { refus.SetValue(null, avant); volet.Dispose(); }
+        }
+
         // Traite les messages du fil, dont la composition a besoin.
         static void Pomper(int ms)
         {
@@ -162,14 +204,31 @@ namespace Design.Essais
             }
         }
 
+        // Case blanche la plus proche : la plus claire sur huit pixels, une case en faisant quatre.
+        static int Clair(int x, int y) { int m = 0; for (int i = 0; i < 8; i++) m = Math.Max(m, Gris(x + i, y)); return m; }
+
         // Niveau de gris d'un pixel de l'écran.
+        // La zone entière est copiée : lu seul, un pixel est recomposé à part et perd l'ombre qui déborde sur lui.
         static int Gris(int x, int y)
         {
-            IntPtr dc = Win32.GetDC(IntPtr.Zero);
-            try { uint c = GetPixel(dc, x, y); return (int)(((c & 0xFF) + ((c >> 8) & 0xFF) + ((c >> 16) & 0xFF)) / 3); }
-            finally { Win32.ReleaseDC(IntPtr.Zero, dc); }
+            const int M = 256;
+            IntPtr dc = Win32.GetDC(IntPtr.Zero), copie = CreateCompatibleDC(dc), image = CreateCompatibleBitmap(dc, 2 * M, 2 * M), avant = SelectObject(copie, image);
+            try
+            {
+                BitBlt(copie, 0, 0, 2 * M, 2 * M, dc, x - M, y - M, SRCCOPY);
+                uint c = GetPixel(copie, M, M);
+                return (int)(((c & 0xFF) + ((c >> 8) & 0xFF) + ((c >> 16) & 0xFF)) / 3);
+            }
+            finally { SelectObject(copie, avant); DeleteObject(image); DeleteDC(copie); Win32.ReleaseDC(IntPtr.Zero, dc); }
         }
 
+        const int SRCCOPY = 0x00CC0020;
+        [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+        [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleBitmap(IntPtr dc, int l, int h);
+        [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
+        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+        [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+        [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr vers, int x, int y, int l, int h, IntPtr de, int dx, int dy, int mode);
         const uint GW_HWNDNEXT = 2;
         [DllImport("gdi32.dll")] static extern uint GetPixel(IntPtr dc, int x, int y);
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint relation);

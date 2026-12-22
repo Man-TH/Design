@@ -85,6 +85,15 @@ namespace Design.Widgets
             return (jeudi.DayOfYear - 1) / 7 + 1;
         }
 
+        // Les sept jours de la semaine qui contient ce jour, dans l'ordre de la région.
+        public static DateTime[] SemaineDe(DateTime jour, DayOfWeek premier)
+        {
+            var debut = jour.Date.AddDays(-(((int)jour.DayOfWeek - (int)premier + 7) % 7));
+            var l = new DateTime[7];
+            for (int i = 0; i < 7; i++) l[i] = debut.AddDays(i);
+            return l;
+        }
+
         // Semaines du mois, à partir du premier jour de la semaine ; 0 pour un jour hors du mois.
         public static List<int[]> Grille(DateTime jour, DayOfWeek premier = DayOfWeek.Monday)
         {

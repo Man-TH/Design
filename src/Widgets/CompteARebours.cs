@@ -75,7 +75,7 @@ namespace Design.Widgets
             s.Fond(new Couleur(0x2A, 0x16, 0x3E, .80f), new Couleur(0x10, 0x0A, 0x1C, .88f), 30);
             s.Halo(0, 0, .7f, .9f, violet.Opacite(.16f));
             s.Texte(s.Petit ? Langue.T("À venir", "Upcoming") : Langue.T("Comptes à rebours", "Countdowns"), s.G, s.H - 2, s.L, Theme.WidgetTitre, Scene.Nuance(violet, .3f));
-            float yr = s.H + (s.Petit ? 42 : 50), g = s.G + 4, d = s.D - 4;
+            float yr = s.Petit ? s.H + 42 : dates.Count == 0 ? s.H + 50 : (s.H + 18 + s.B) / 2 - 3, g = s.G + 4, d = s.D - 4;
             s.P.Remplir(new RectF(g, yr - 1, d, yr + 1), Theme.Texte.Opacite(.16f));
             s.P.Disque(g, yr, 4, Theme.Texte);
             s.Texte(Langue.T("auj.", "today"), g - 4, yr + 8, 40, Theme.WidgetLegende, Theme.Texte3);

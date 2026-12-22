@@ -2,14 +2,14 @@
 
 # Design
 
-Une barre du haut, un dock, une île active, un lanceur et des widgets pour Windows, dans un seul exécutable de 700 Ko.
+Une barre du haut, un dock, une île active, un lanceur et des widgets pour Windows, dans un seul exécutable de 750 Ko.
 
 [![Vérifications](https://github.com/Man-TH/design/actions/workflows/verifier.yml/badge.svg)](https://github.com/Man-TH/design/actions/workflows/verifier.yml)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
 [English](README.md) · Français
 
-<img src="docs/images/bureau.png" alt="Le bureau de Windows avec la barre du haut, les widgets et le dock" width="100%">
+<img src="docs/images/couverture.jpg" alt="Design : l'île active, cinq widgets et le dock, à contre-jour" width="100%">
 
 </div>
 
@@ -17,6 +17,8 @@ Design cache la barre des tâches pendant qu'il tourne et la remet en place quan
 installer, il se passe des droits d'administrateur et occupe environ 70 Mo de mémoire au repos.
 
 ## Ce qu'il apporte
+
+<img src="docs/images/bureau.jpg" alt="Le bureau de Windows avec la barre du haut, les widgets et le dock" width="100%">
 
 **Barre du haut.** À gauche, l'application active et ses menus ; à droite, les icônes de notification, le réseau, le volume et
 l'heure. La molette sur le volume le règle, un clic du milieu coupe le son.
@@ -33,15 +35,17 @@ terminé, la capture que vous venez de faire. Quand une application écoute le m
 quelques commandes et les calculs. Tapez « luminosité » et vous arrivez sur Affichage ; tapez `15 % de 240` et Entrée copie le
 résultat.
 
-**Widgets.** Il y en a 25, en trois tailles au plus : calendrier, météo, rappels, notes, temps d'écran, charge du poste,
-réseau, etc.
+<img src="docs/images/demo.webp" alt="Le dock s'agrandit sous la souris, puis le lanceur s'ouvre et trouve une application" width="100%">
 
-<img src="docs/images/widgets.png" alt="Onze widgets remplis de données d'exemple" width="100%">
+**Widgets.** Il y en a 25, en trois tailles au plus : calendrier, météo, rappels, notes, temps d'écran, charge du poste,
+réseau, etc. La météo dit quand la pluie commence et quand elle s'arrête ; Appareils dit quelle batterie recharger d'abord.
+
+<img src="docs/images/widgets.jpg" alt="Onze widgets remplis de données d'exemple" width="100%">
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/menu.png" alt="Le menu système ouvert"></td>
-<td width="50%"><img src="docs/images/dock.png" alt="Le dock, une icône agrandie sous la souris"></td>
+<td width="50%"><img src="docs/images/menu.jpg" alt="Le menu système ouvert"></td>
+<td width="50%"><img src="docs/images/dock.jpg" alt="Le dock, une icône agrandie sous la souris"></td>
 </tr>
 </table>
 

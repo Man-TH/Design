@@ -141,6 +141,7 @@ namespace Design.Essais
             ajouter("CompositionBureau", CompositionBureau);
             ajouter("LancementsSansFenetre", LancementsSansFenetre);
             ajouter("Verre", Verre);
+            ajouter("DecorDesCartes", DecorDesCartes);
             ajouter("DessinRedemande", DessinRedemande);
             ajouter("TranchesEtirees", TranchesEtirees);
             ajouter("PlacementDesCartes", PlacementDesCartes);

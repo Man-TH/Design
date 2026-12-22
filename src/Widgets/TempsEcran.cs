@@ -31,7 +31,7 @@ namespace Design.Widgets
         public override TimeSpan Rythme { get { return TimeSpan.FromMinutes(1); } }
 
         public override void Demarrer() { Charger(); depuis = DateTime.Now; }
-        public override void Arreter() { Noter(DateTime.Now); Enregistrer(); }
+        public override void Arreter() { Noter(DateTime.Now); Enregistrer(false); }
 
         public override void PremierPlan(string application)
         {
@@ -56,7 +56,14 @@ namespace Design.Widgets
             depuis = t;
         }
 
-        public override void Relire(DateTime t) { Noter(t); Enregistrer(); }
+        public override void Relire(DateTime t)
+        {
+            Noter(t);
+            if (t - enregistre < ENTRE_ECRITURES && t.Date == enregistre.Date) return;
+            enregistre = t; Enregistrer(true);
+        }
+        static readonly TimeSpan ENTRE_ECRITURES = TimeSpan.FromMinutes(5);   // perte bornée si le poste s'éteint d'un coup
+        DateTime enregistre;
 
         // Répartit l'intervalle [a, b[ sur les heures qu'il couvre.
         public static void Repartir(double[] heures, DateTime a, DateTime b)
@@ -85,14 +92,27 @@ namespace Design.Widgets
             }
         }
 
-        void Enregistrer()
+        // « ApresCoup » : hors du fil de l'interface, qu'une écriture retient de 4 à 8 ms. Rien de neuf : rien n'est écrit.
+        readonly object ecriture = new object();
+        string ecrit = "";
+        void Enregistrer(bool apresCoup)
         {
             var sb = new StringBuilder(jour.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append("\r\n");
             foreach (var p in secondes) sb.Append(p.Key).Append('\t').Append(Math.Round(p.Value).ToString(CultureInfo.InvariantCulture)).Append("\r\n");
             for (int h = 0; h < 24; h++) if (heures[h] >= 1) sb.Append('@').Append(h.ToString("00", CultureInfo.InvariantCulture)).Append('\t').Append(Math.Round(heures[h]).ToString(CultureInfo.InvariantCulture)).Append("\r\n");
-            try { Sauvegarde.Texte(chemin, sb.ToString(), true); }
-            catch (IOException e) { Journal.Erreur("Temps d'écran : " + e.Message); }
-            catch (UnauthorizedAccessException e) { Journal.Erreur("Temps d'écran : " + e.Message); }
+            string texte = sb.ToString();
+            if (apresCoup) System.Threading.Tasks.Task.Run(() => Deposer(texte)); else Deposer(texte);
+        }
+
+        void Deposer(string texte)
+        {
+            lock (ecriture)
+            {
+                if (texte == ecrit) return;
+                try { Sauvegarde.Texte(chemin, texte, true); ecrit = texte; }
+                catch (IOException e) { Journal.Erreur("Temps d'écran : " + e.Message); }
+                catch (UnauthorizedAccessException e) { Journal.Erreur("Temps d'écran : " + e.Message); }
+            }
         }
 
         static DateTime DerniereEntree()

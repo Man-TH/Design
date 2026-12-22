@@ -176,6 +176,10 @@ A few details:
 - **Calendar** shows French public holidays when Windows is set to France, or when `calendrier.pays=FR` is in the settings. To add
   your own, write one per line in `donnees\feries.txt`, then restart Design: `06-24 Village fair` for a fixed date,
   `paques-2 Good Friday` for a date counted from Easter.
+- **Weather** announces the next change: when the rain should start, or when it should stop.
+- **Devices** flags a battery under 20 %. If a device is asleep, its last reading is dimmed and shows the time it was taken.
+- **Desktops** shows each virtual desktop; click one to go there.
+- **Reminders** adds a line from the card itself: click "New reminder" and type.
 - **Schedule** and **Email** need classic Outlook to be open.
 - **Network** shows rates in bits per second, as internet providers do.
 

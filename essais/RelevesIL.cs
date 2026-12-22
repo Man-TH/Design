@@ -62,7 +62,7 @@ namespace Design.Essais
 
         // Plus haute version de chaque contrat d'API demandée par les membres WinRT appelés, en comptant leur
         // type et l'interface qui les porte.
-        static Dictionary<string, int> ContratsWinRT(out string erreurs, out Dictionary<string, string> origines)
+        static Dictionary<string, int> ContratsWinRT(Func<MethodBase, bool> retenir, out string erreurs, out Dictionary<string, string> origines)
         {
             ResolveEventHandler resoudre = (s, e) =>
             {
@@ -86,6 +86,7 @@ namespace Design.Essais
                 {
                     if (x.Item2.OperandType == OperandType.InlineString) continue;
                     var m = x.Item1;
+                    if (!retenir(m)) continue;
                     MemberInfo mb;
                     try
                     {

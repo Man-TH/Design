@@ -30,7 +30,39 @@ namespace Design.Widgets
 
         static string Degres(double t) { return Math.Round(t).ToString("0", Langue.Culture) + "°"; }
 
-        // Frise : une icône seulement quand le temps change, la probabilité de pluie en barres, la
+        // Risque de pluie : une nappe au pied de la courbe. Des barres pleines cachaient la température dès qu'il pleuvait
+        // toute la journée.
+        static void Averse(Scene s, Prevision x, RectF c, int n)
+        {
+            var v = new float[n]; float max = 0;
+            for (int i = 0; i < n; i++) { v[i] = i < x.PluiesHeures.Count ? Math.Max(0, x.PluiesHeures[i]) / 100f : 0; max = Math.Max(max, v[i]); }
+            if (max < .1f) return;
+            var z = new RectF(c.G, c.B - (c.B - c.H) * .42f, c.D, c.B);
+            float[] xs, ys;
+            Scene.Lisser(z, v, out xs, out ys);
+            s.P.Aire(xs, ys, z.B, z.H, Theme.Cyan.Opacite(.62f), z.B, Theme.Cyan.Opacite(.16f));
+        }
+
+        // La question qu'on se pose devant la météo : quand la pluie commence, ou finit. Nul si aucune n'approche.
+        const int PLUIE = 50, ECLAIRCIE = 30;
+        public static string Annonce(bool pleut, IList<KeyValuePair<DateTime, double>> heures, IList<int> pluies, int voulues)
+        {
+            for (int i = 1; i < heures.Count && i < pluies.Count && i <= voulues; i++)
+            {
+                if (pleut ? pluies[i] >= ECLAIRCIE : pluies[i] < PLUIE) continue;
+                string h = Langue.Heure(heures[i].Key.Hour);
+                return pleut ? Langue.T("Pluie jusqu’à ", "Rain until ") + h : Langue.T("Pluie vers ", "Rain around ") + h;
+            }
+            return null;
+        }
+
+        static string Phrase(Prevision x)
+        {
+            int i = Meteo.Icone(x.Code, x.Jour);
+            return (i == 7 ? null : Annonce(i == 6 || i == 8, x.Heures, x.PluiesHeures, 12)) ?? Meteo.Libelle(x.Code);
+        }
+
+        // Frise : une icône seulement quand le temps change, le risque de pluie en nappe, la
         // température en courbe avec ses deux extrêmes chiffrés, une heure sur trois.
         void Frise(Scene s, Prevision x, RectF z, int voulues)
         {
@@ -42,13 +74,7 @@ namespace Design.Widgets
             const float tete = 20;
             var c = ZoneCourbe(z);
             float pas = (c.D - c.G) / (n - 1), hc = c.B - c.H;
-            for (int i = 0; i < n; i++)
-            {
-                int pl = i < x.PluiesHeures.Count ? x.PluiesHeures[i] : -1;
-                if (pl < 10) continue;
-                float cx = c.G + i * pas, hb = Math.Max(3, hc * pl / 100f), lb = Math.Max(3, pas * .46f);
-                s.P.RemplirArrondi(new RectF(cx - lb / 2, c.B - hb, cx + lb / 2, c.B), Math.Min(2.5f, lb / 2), Theme.Cyan.Opacite(.16f + .30f * pl / 100f));
-            }
+            Averse(s, x, c, n);
             var v = new float[n];
             for (int i = 0; i < n; i++) v[i] = (float)((t[i] - bas) / (haut - bas));
             float[] xs, ys;
@@ -134,7 +160,7 @@ namespace Design.Widgets
             Couleur haut, bas;
             Pictos.Ciel(icone, x.Jour, out haut, out bas);
             s.Fond(haut, bas, 0);
-            if (!x.Jour && icone <= 3) Pictos.Etoiles(s.P, new RectF(s.Cadre.G, s.Cadre.H, s.Cadre.D, s.Cadre.H + 90), s.Petit ? 14 : 26, 7);
+            if (!s.Animer(Pictos.Vie(icone, x.Jour), Pictos.TeinteVie(icone)) && !x.Jour && icone <= 3) Pictos.Etoiles(s.P, new RectF(s.Cadre.G, s.Cadre.H, s.Cadre.D, s.Cadre.H + 90), s.Petit ? 14 : 26, 7);
             if (x.Jour && icone <= 2) s.Halo(.92f, 0, .55f, .55f, Theme.Soleil.Opacite(.28f));
 
             // Lieu, source (exigée par la licence CC BY 4.0), température, temps et extrêmes. En petit, la
@@ -148,7 +174,7 @@ namespace Design.Widgets
                 s.Texte(Meteo.Source, s.G, s.H - 1, s.L - 30, Theme.WidgetLegendeGras, Theme.Texte2);
                 s.Ecrire(Degres(x.Temperature), new RectF(s.G - 3, s.H + 10, s.G + 130, s.H + 70), Theme.WidgetHeros, Theme.Texte);
                 Pictos.Meteo(s.P, icone, s.D - 12, s.H + 10, 24);
-                s.Texte(Meteo.Libelle(x.Code), s.G, s.B - 33, s.L, Theme.WidgetLegendeGras, Theme.Texte);
+                s.Texte(Phrase(x), s.G, s.B - 33, s.L, Theme.WidgetLegendeGras, Theme.Texte);
                 s.Texte(extremes, s.G, s.B - 16, s.L, Theme.WidgetLegende, Theme.Texte);
                 return;
             }
@@ -158,7 +184,8 @@ namespace Design.Widgets
                 const float COL = 104;
                 s.Texte(lieu, s.G, s.H - 2, COL, Theme.WidgetTitre, Theme.Texte);
                 s.Ecrire(Degres(x.Temperature), new RectF(s.G - 3, s.H + 12, s.G + COL, s.H + 70), Theme.WidgetHeros, Theme.Texte);
-                s.Texte(Meteo.Libelle(x.Code), s.G, s.H + 70, COL, Theme.WidgetGras, Theme.Texte);
+                string phrase = Phrase(x);
+                s.Texte(phrase, s.G, s.H + 70, COL + 6, Scene.Largeur(phrase, Theme.WidgetGras) <= COL + 6 ? Theme.WidgetGras : Theme.WidgetLegendeGras, Theme.Texte);
                 if (Scene.Largeur(extremes, Theme.WidgetLegende) > COL) extremes = "\u2191 " + Degres(x.Max) + "  \u2193 " + Degres(x.Min);
                 s.Texte(extremes, s.G, s.H + 87, COL, Theme.WidgetLegende, Theme.Texte);
                 s.Texte(Meteo.Source, s.G, s.B - 14, COL, Theme.WidgetLegende, Theme.Texte3);
@@ -170,7 +197,7 @@ namespace Design.Widgets
             s.Texte(Meteo.Source, xs, s.H - 1, s.D - 40 - xs, Theme.WidgetLegende, Theme.Texte3);
             s.Ecrire(Degres(x.Temperature), new RectF(s.G - 3, s.H + 10, s.G + 130, s.H + 70), Theme.WidgetHeros, Theme.Texte);
             Pictos.Meteo(s.P, icone, s.D - 15, s.H + 12, 30);
-            s.Texte(Meteo.Libelle(x.Code), s.G + 140, s.H + 34, s.L - 140, Theme.WidgetLegendeGras, Theme.Texte, DirectWrite.ALIGNE_FIN);
+            s.Texte(Phrase(x), s.G + 140, s.H + 34, s.L - 140, Theme.WidgetLegendeGras, Theme.Texte, DirectWrite.ALIGNE_FIN);
             s.Texte(extremes, s.G + 120, s.H + 50, s.L - 120, Theme.WidgetLegende, Theme.Texte, DirectWrite.ALIGNE_FIN);
 
             // Grand : vingt-quatre heures, puis cinq jours.

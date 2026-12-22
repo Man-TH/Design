@@ -35,6 +35,9 @@ namespace Design.Capsule
             float a = Borne((progres - .55f) / .45f);
             if (a > 0)
             {
+                if (etat == EtatCapsule.Lecture || etat == EtatCapsule.Ouverte && onglet == Onglet.Musique) Reflet(p, r, rr, a);
+                // Le contenu monte à sa place pendant que la forme finit de s'ouvrir.
+                if (etat == EtatCapsule.Ouverte || etat == EtatCapsule.Alerte) { float d = (float)Math.Round((1 - a) * MONTEE); r = new RectF(r.G, r.H + d, r.D, r.B + d); }
                 switch (etat)
                 {
                     case EtatCapsule.Lecture: DessinerLecture(p, r, a); break;
@@ -49,6 +52,18 @@ namespace Design.Capsule
                 DessinerBulles(p, r, a);
             }
             DessinerMicro(p, r, rr);
+        }
+
+        const float MONTEE = 8;
+
+        // La pochette éclaire l'île de sa couleur, du côté où elle est posée.
+        void Reflet(Pinceau p, RectF r, float rr, float a)
+        {
+            if (!teinte.HasValue || pochetteMini == null) return;
+            float h = r.B - r.H;
+            p.Decouper(r, rr);
+            p.Halo(r.G + h * .45f, (r.H + r.B) / 2, Math.Max(h * 1.6f, (r.D - r.G) * .5f), h * 1.1f, teinte.Value.Opacite(.30f * a));
+            p.LibererDecoupe();
         }
 
         void Forme(Pinceau p, RectF r, float rr, float q, float o)

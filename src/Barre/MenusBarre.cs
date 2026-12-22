@@ -122,7 +122,7 @@ namespace Design.Barre
                 string chemin = d.Chemin;
                 l.Add(new ElementMenu { Libelle = d.Nom, Image = global::Design.Natif.Applications.Icone(chemin, Theme.MenuIcone), Glyphe = "\uE8A5", Action = delegate { Ouvrir(chemin); } });
             }
-            if (l.Count > 0) { l.Add(ElementMenu.Separation()); l.Add(ElementMenu.Ligne(Langue.T("Tous les récents", "All recent items"), null, "\uE838", delegate { Ouvrir(Recents.Dossier); })); }
+            if (l.Count > 0) { l.Add(ElementMenu.Separation()); l.Add(ElementMenu.Ligne(Langue.T("Tous les documents récents", "All recent documents"), null, "\uE838", delegate { Ouvrir(Recents.Dossier); })); }
             return l;
         }
 

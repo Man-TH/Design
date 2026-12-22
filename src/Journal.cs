@@ -43,6 +43,14 @@ namespace Design
             long ms = (System.Diagnostics.Stopwatch.GetTimestamp() - debut) * 1000 / System.Diagnostics.Stopwatch.Frequency;
             if (ms >= LENT_MS) Info("Lent : " + quoi + ", message 0x" + msg.ToString("X") + ", traité en " + ms + " ms");
         }
+        // Nomme l'étape lente dans un message qui en enchaîne plusieurs.
+        public static void Etape(string quoi, Action a)
+        {
+            long debut = System.Diagnostics.Stopwatch.GetTimestamp();
+            try { a(); }
+            finally { SiLent(debut, quoi, 0); }
+        }
+
         public static void Erreur(string texte) { Ecrire("erreur", texte); }
 
         // Action de l'utilisateur refusée par Windows (arrêter, ouvrir, vider la corbeille) : notée au

@@ -52,8 +52,20 @@ namespace Design.Widgets
             y += 44;
             y = s.Texte(Majuscule(jour.ToString("MMMM", Langue.Culture)) + Langue.T(" · S", " · W") + Calendrier.Semaine(jour), s.G, y, l, Theme.WidgetLegende, Theme.Texte2);
 
-            // Prochain férié, au pied.
+            // Prochain férié, au pied. En petit, il tient sur une ligne, sous la semaine en cours.
             var p = Calendrier.Prochain(pays ?? "", jour, propres);
+            if (s.Petit)
+            {
+                float pied = p.Nom != null ? Scene.Ligne(Theme.WidgetLegende) + 4 : 0;
+                Semaine(s, new RectF(s.G - 4, s.B - pied - 32, s.D + 4, s.B - pied), feries);
+                if (p.Nom == null) return;
+                float yp = s.B - Scene.Ligne(Theme.WidgetLegende) + 2;
+                string dans = Calendrier.Dans(p.Date, jour);
+                float ld = Scene.Largeur(dans, Theme.WidgetLegende);
+                s.Texte(p.Nom, s.G, yp, l - ld - 6, Theme.WidgetLegendeGras, Theme.Rouge);
+                s.Texte(dans, s.G, yp, l, Theme.WidgetLegende, Theme.Texte2, DirectWrite.ALIGNE_FIN);
+                return;
+            }
             if (p.Nom != null)
             {
                 float yb = s.B - Scene.Ligne(Theme.WidgetLegende) * 2;
@@ -61,7 +73,24 @@ namespace Design.Widgets
                 s.Texte(p.Nom, s.G + 13, yb, l - 13, Theme.WidgetLegendeGras, Theme.Texte);
                 s.Texte(Calendrier.Dans(p.Date, jour), s.G + 13, yb + Scene.Ligne(Theme.WidgetLegende), l - 13, Theme.WidgetLegende, Theme.Texte2);
             }
-            if (!s.Petit) Mois(s, new RectF(s.G + 118, s.H - 2, s.D, s.B + 2), false, feries);
+            Mois(s, new RectF(s.G + 118, s.H - 2, s.D, s.B + 2), false, feries);
+        }
+
+        // Semaine en cours : initiales, dates, aujourd'hui dans une pastille.
+        void Semaine(Scene s, RectF z, List<Ferie> feries)
+        {
+            var jours = Calendrier.SemaineDe(jour, Langue.PremierJour);
+            float pas = (z.D - z.G) / 7f, milieu = z.H + 14;
+            for (int c = 0; c < 7; c++)
+            {
+                var d = jours[c];
+                bool auj = d == jour, repos = d.DayOfWeek == DayOfWeek.Sunday || d.DayOfWeek == DayOfWeek.Saturday;
+                float g = z.G + c * pas;
+                if (auj) s.P.Disque(g + pas / 2, (milieu + z.B) / 2, 9, Theme.Rouge);
+                s.Ecrire(Initiales[(int)d.DayOfWeek], new RectF(g, z.H, g + pas, milieu), Theme.WidgetLegendeGras, auj ? Theme.Rouge : Theme.Texte3, DirectWrite.ALIGNE_CENTRE);
+                s.Ecrire(d.Day.ToString(), new RectF(g - 2, milieu, g + pas + 2, z.B), auj ? Theme.WidgetLegendeGras : Theme.WidgetLegende,
+                         auj ? Theme.Texte : feries.Exists(f => f.Date == d) ? Theme.Rouge : repos || d < jour ? Theme.Texte3 : Theme.Texte, DirectWrite.ALIGNE_CENTRE);
+            }
         }
 
         // Grille du mois. En grand, le nom du mois et les jours fériés s'y ajoutent.
@@ -107,7 +136,7 @@ namespace Design.Widgets
                     s.Ecrire(j.ToString(), cas, auj ? (grand ? Theme.WidgetGras : Theme.WidgetLegendeGras) : chiffres, couleur, DirectWrite.ALIGNE_CENTRE);
                     if (ferie && !auj && grand) s.P.Disque(cx, cas.B - 4, 2, Theme.Rouge);
                 }
-            if (!grand) return;
+            if (!grand || Calendrier.Prochain(pays ?? "", jour, propres).Nom == null) return;
             // Fériés à venir, au pied de la grande taille.
             float yb = z.B - 44;
             s.P.Segment(z.G, yb - 6, z.D, yb - 6, 1, Theme.WidgetPiste);

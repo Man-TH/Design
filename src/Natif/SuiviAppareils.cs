@@ -67,7 +67,7 @@ namespace Design.Natif
 
         public static string Resume(List<Peripherique> l)
         {
-            return string.Join(", ", l.ConvertAll(x => x.Nom + (x.Pourcent >= 0 ? " " + x.Pourcent + " %" + (x.EnCharge ? " en charge" : "") : "") + " (" + x.Liaison + ")"));
+            return string.Join(", ", l.ConvertAll(x => x.Nom + (x.Pourcent >= 0 ? " " + x.Pourcent + " %" + (x.EnCharge ? " en charge" : "") + (x.Releve.HasValue ? " à " + x.Releve.Value.ToString("HH:mm") : "") : "") + " (" + x.Liaison + ")"));
         }
 
         // Reprend l'écoute quand un récepteur Logitech est branché ou retiré.

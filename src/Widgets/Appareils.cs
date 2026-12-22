@@ -65,7 +65,10 @@ namespace Design.Widgets
             float pl = s.L / colonnes, ph = s.B - s.H;
             if (c == null) { for (int i = 0; i < colonnes; i++) Case(s, s.G + pl * i, s.H, pl, ph, null); return; }
             if (c.Count == 0) { Vide(s); return; }
-            for (int i = 0; i < c.Count && i < colonnes; i++) Case(s, s.G + pl * i, s.H, pl, ph, c[i]);
+            // Peu d'appareils : ils se partagent toute la largeur.
+            int n = Math.Min(c.Count, colonnes);
+            pl = s.L / n;
+            for (int i = 0; i < n; i++) Case(s, s.G + pl * i, s.H, pl, ph, c[i]);
         }
 
         void Vide(Scene s)
@@ -82,47 +85,51 @@ namespace Design.Widgets
                 delegate { Natif.Applications.Lancer("ms-settings:devices"); });
         }
 
-        // Une case par appareil : son icône, une pile remplie selon la charge (jaune sous 20 %, rouge sous 10
-        // %, éclair en charge), puis le nom. Sans charge connue, sa liaison remplace la pile. null : pas
-        // encore de relevé.
+        // Ce qu'il faut savoir d'un appareil en un mot : à recharger d'abord, puis la charge en cours, puis l'heure d'un relevé
+        // ancien. Une mesure de la veille ne se donne pas pour celle du moment.
+        public static string Etat(Peripherique a)
+        {
+            if (a.Pourcent < 0) return a.Liaison;
+            if (a.EnCharge) return Langue.T("En charge", "Charging");
+            if (a.Pourcent < FAIBLE) return Langue.T("À recharger", "Charge soon");
+            if (a.Releve.HasValue) return Langue.T("à ", "at ") + Langue.HeureMinute(a.Releve.Value);
+            return a.Pourcent == 100 ? Langue.T("Pleine", "Full") : a.Liaison;
+        }
+        public const int FAIBLE = 20;
+
+        // Une case par appareil : une pile assez grande pour porter son icône, remplie selon la charge, puis la charge, le nom
+        // et l'état. Sans batterie, la même silhouette vide. null : pas encore de relevé.
         static void Case(Scene s, float x, float y, float l, float h, Peripherique a)
         {
-            float lp = 22, hp = Math.Min(48, h - 46), cx = x + l / 2;
-            float haut = y + 26, bas = haut + hp;
+            const float TEXTES = 45, LP = 42, R = 11;
+            float cx = x + l / 2, haut = y + 3, bas = y + h - TEXTES;
+            var corps = new RectF(cx - LP / 2, haut, cx + LP / 2, bas);
             if (a == null)
             {
-                s.Glyphe(Silhouettes[(int)(x / Math.Max(1, l)) % 4], cx, y + 9, Theme.WidgetGlyphe, Theme.Texte.Opacite(.25f));
-                s.P.RemplirArrondi(new RectF(cx - lp / 2, haut, cx + lp / 2, bas), 6, Theme.Texte.Opacite(.08f));
-                s.Squelette(new RectF(cx - 16, bas + 6, cx + 16, bas + 14));
+                s.P.RemplirArrondi(corps, R, Theme.Texte.Opacite(.06f));
+                s.Glyphe(Silhouettes[(int)(x / Math.Max(1, l)) % 4], cx, (haut + bas) / 2, Theme.WidgetGlypheGrand, Theme.Texte.Opacite(.20f));
+                s.Squelette(new RectF(cx - 18, bas + 8, cx + 18, bas + 16));
                 return;
             }
-            s.Glyphe(GlypheDe(a.Genre), cx, y + 9, Theme.WidgetGlyphe, Theme.Texte2);
-            var corps = new RectF(cx - lp / 2, haut, cx + lp / 2, bas);
-            if (a.Pourcent >= 0)
+            bool pile = a.Pourcent >= 0, faible = pile && a.Pourcent < FAIBLE && !a.EnCharge;
+            var coul = pile ? CouleurDe(a.Pourcent) : Theme.Gris;
+            if (pile) s.P.RemplirArrondi(new RectF(cx - 7, haut - 4, cx + 7, haut + 2), 2, Theme.Texte.Opacite(.30f));
+            s.P.RemplirArrondi(corps, R, Theme.Texte.Opacite(pile ? .09f : .05f));
+            if (a.Pourcent > 0)
             {
-                var coul = CouleurDe(a.Pourcent);
-                s.P.RemplirArrondi(new RectF(cx - 4, haut - 3, cx + 4, haut + 1), 1.5f, Theme.Texte.Opacite(.35f));
-                s.P.RemplirArrondi(corps, 6, Theme.Texte.Opacite(.10f));
-                s.P.ContourArrondi(corps, 6, Theme.Texte.Opacite(.30f), 1);
-                if (a.Pourcent > 0)
-                {
-                    float hr = Math.Max(4, (hp - 4) * a.Pourcent / 100f);
-                    var r = new RectF(corps.G + 2, corps.B - 2 - hr, corps.D - 2, corps.B - 2);
-                    s.P.ArrondiDegrade(r, 4, 0, r.H, 0, r.B, new[] { Scene.Nuance(coul, .2f), coul }, new[] { 0f, 1f });
-                }
-                if (a.EnCharge) s.Glyphe("\uE945", cx, (haut + bas) / 2, Theme.WidgetGlyphePetit, Theme.Texte);
-                s.Ecrire(a.Pourcent + Langue.PourCent, new RectF(x, bas + 3, x + l, bas + 19), Theme.WidgetLegendeGras, Theme.Texte, DirectWrite.ALIGNE_CENTRE);
+                float hr = Math.Max(7, (corps.B - corps.H - 5) * a.Pourcent / 100f);
+                var r = new RectF(corps.G + 2.5f, corps.B - 2.5f - hr, corps.D - 2.5f, corps.B - 2.5f);
+                float k = a.Releve.HasValue ? .55f : 1;   // un relevé ancien s'estompe
+                s.P.ArrondiDegrade(r, Math.Min(R - 2.5f, hr / 2), 0, r.H, 0, r.B, new[] { Scene.Nuance(coul, .22f).Opacite(k), Scene.Nuance(coul, -.18f).Opacite(k) }, new[] { 0f, 1f });
             }
-            else
-            {
-                // Pastille de la liaison, à la place de la pile.
-                float r = 15, cy = (haut + bas) / 2;
-                s.P.Disque(cx, cy, r, Theme.Texte.Opacite(.08f));
-                s.P.ContourArrondi(new RectF(cx - r, cy - r, cx + r, cy + r), r, Theme.Texte.Opacite(.22f), 1);
-                s.Glyphe(GlypheLiaison(a.Liaison), cx, cy, Theme.WidgetGlyphe, Theme.Texte2);
-                s.Ecrire(a.Liaison, new RectF(x, bas + 3, x + l, bas + 19), Theme.WidgetLegendeGras, Theme.Texte2, DirectWrite.ALIGNE_CENTRE);
-            }
-            s.Ecrire(Pinceau.Tronquer(a.Nom, Theme.WidgetLegende, l - 6), new RectF(x + 2, bas + 17, x + l - 2, bas + 32), Theme.WidgetLegende, Theme.Texte2, DirectWrite.ALIGNE_CENTRE);
+            s.P.ContourArrondi(corps, R, Theme.Texte.Opacite(pile ? .28f : .14f), 1);
+            float cy = (haut + bas) / 2;
+            s.Glyphe(GlypheDe(a.Genre), cx, a.EnCharge ? cy - 8 : cy, Theme.WidgetGlypheGrand, Theme.Texte.Opacite(pile ? .95f : .55f));
+            if (a.EnCharge) s.Glyphe("\uE945", cx, cy + 13, Theme.WidgetGlyphePetit, Theme.Texte);
+            float yt = bas + 3;
+            if (pile) s.Ecrire(a.Pourcent + Langue.PourCent, new RectF(x, yt, x + l, yt + 15), Theme.WidgetGras, Theme.Texte, DirectWrite.ALIGNE_CENTRE);
+            s.Ecrire(a.Nom, new RectF(x + 2, yt + 14, x + l - 2, yt + 28), Theme.WidgetLegende, Theme.Texte2, DirectWrite.ALIGNE_CENTRE);
+            s.Ecrire(Etat(a), new RectF(x + 2, yt + 27, x + l - 2, yt + 41), Theme.WidgetLegende, faible ? coul : Theme.Texte3, DirectWrite.ALIGNE_CENTRE);
         }
 
         // Grand : une ligne par appareil, autant que la hauteur le permet.
@@ -130,9 +137,10 @@ namespace Design.Widgets
         {
             s.Texte(Langue.T("Appareils", "Devices"), s.G, s.H - 2, s.L, Theme.WidgetTitre, Theme.Texte);
             if (c != null && c.Count == 0) { s.Consigne(new RectF(s.G, s.H + 30, s.D, s.B), Theme.Vert, Langue.T("Aucun appareil", "No devices"), Langue.T("Souris, claviers, casques et micros reliés s’affichent ici", "Connected mice, keyboards, headphones and microphones appear here"), Langue.T("Appareils", "Devices"), delegate { Natif.Applications.Lancer("ms-settings:devices"); }); return; }
-            const float LIGNE = 38;
             float y = s.H + 26;
-            int n = (int)((s.B - y) / LIGNE);
+            // Peu d'appareils : les lignes s'espacent pour occuper la carte.
+            float LIGNE = c == null ? 38 : Math.Max(38, Math.Min(56, (s.B - y) / c.Count));
+            int n = (int)((s.B - y + .5f) / LIGNE);
             for (int i = 0; i < n; i++, y += LIGNE)
             {
                 var a = c == null ? null : i < c.Count ? c[i] : null;
@@ -145,7 +153,7 @@ namespace Design.Widgets
                 if (a.Pourcent >= 0)
                 {
                     string pc = a.Pourcent + Langue.PourCent;
-                    float lt = Scene.Largeur(pc, Theme.WidgetLegendeGras);
+                    float lt = Scene.Largeur(pc, Theme.WidgetLegendeGras) + 1;
                     s.Ecrire(pc, new RectF(droite - lt, cy - 8, droite, cy + 8), Theme.WidgetLegendeGras, Theme.Texte, DirectWrite.ALIGNE_FIN);
                     var jauge = new RectF(droite - lt - 72, cy - 3, droite - lt - 10, cy + 3);
                     var coul = CouleurDe(a.Pourcent);
@@ -160,7 +168,7 @@ namespace Design.Widgets
                 }
                 float x0 = s.G + 40;
                 s.Ecrire(Pinceau.Tronquer(a.Nom, Theme.WidgetTexte, droite - x0), new RectF(x0, cy - 15, droite, cy + 2), Theme.WidgetTexte, Theme.Texte);
-                s.Ecrire(a.Liaison, new RectF(x0, cy + 1, droite, cy + 15), Theme.WidgetLegende, Theme.Texte2);
+                s.Ecrire(Etat(a), new RectF(x0, cy + 1, droite, cy + 15), Theme.WidgetLegende, Theme.Texte2);
             }
         }
     }

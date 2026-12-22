@@ -1,4 +1,5 @@
 ﻿# Demande à Design l'image de chaque carte de widget et la convertit en PNG.
+# Le fond et les jauges, composés par Windows, n'y paraissent pas.
 # Usage : powershell -ExecutionPolicy Bypass -File outils\images_widgets.ps1 -Donnees sortie\donnees -Sortie
 # <dossier>
 param([Parameter(Mandatory = $true)][string]$Donnees, [Parameter(Mandatory = $true)][string]$Sortie)

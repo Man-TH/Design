@@ -169,6 +169,10 @@ namespace Design.Widgets
                 s.Ecrire(Langue.Heure((debut + h) % 24), new RectF(z.G, y - 8, gx - 6, y + 8), Theme.WidgetLegende, Theme.Texte3, DirectWrite.ALIGNE_FIN);
                 s.P.Remplir(new RectF(gx, (float)Math.Round(y), z.D, (float)Math.Round(y) + 1), Theme.Texte.Opacite(.08f));
             }
+            // L'heure passe sous les rendez-vous : elle ne raye pas leur titre.
+            float yn = Y(maintenant);
+            bool heureVisible = yn >= y0 && yn <= bas;
+            if (heureVisible) s.P.Remplir(new RectF(gx, yn - .75f, z.D, yn + .75f), Theme.Rouge);
             if (!lu) { s.Squelette(new RectF(gx + 6, Y(DateTime.Today.AddHours(debut + 1.2)), z.D - 40, Y(DateTime.Today.AddHours(debut + 2.1)))); s.Squelette(new RectF(gx + 6, Y(DateTime.Today.AddHours(debut + 3.5)), z.D - 80, Y(DateTime.Today.AddHours(debut + 4.2)))); }
             if (r != null)
             {
@@ -188,12 +192,7 @@ namespace Design.Widgets
                 }
                 if (r.Count == 0) s.Ecrire(Langue.T("Journée libre", "Free day"), new RectF(gx, Y(DateTime.Today.AddHours(debut + HEURES / 2)) - 8, z.D, Y(DateTime.Today.AddHours(debut + HEURES / 2)) + 8), Theme.WidgetLegende, Theme.Texte3, DirectWrite.ALIGNE_CENTRE);
             }
-            float yn = Y(maintenant);
-            if (yn >= y0 && yn <= bas)
-            {
-                s.P.Remplir(new RectF(gx, yn - .75f, z.D, yn + .75f), Theme.Rouge);
-                s.P.Disque(gx, yn, 4, Theme.Rouge);
-            }
+            if (heureVisible) s.P.Disque(gx, yn, 4, Theme.Rouge);
             if (r == null && lu) s.Invitation(z, "\uE787", Theme.Rouge, Langue.T("Outlook est fermé", "Outlook is closed"), Langue.T("Ouvrir Outlook", "Open Outlook"), Ouvrir);
         }
     }

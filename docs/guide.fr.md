@@ -180,6 +180,10 @@ Quelques précisions :
 - **Calendrier** marque les jours fériés français quand Windows est réglé sur la France, ou avec `calendrier.pays=FR` dans les
   réglages. Pour ajouter les vôtres, écrivez-en un par ligne dans `donnees\feries.txt`, puis relancez Design :
   `06-24 Fête du village` pour une date fixe, `paques-2 Vendredi saint` pour une date comptée depuis Pâques.
+- **Météo** annonce le prochain changement : l'heure où la pluie devrait commencer, ou s'arrêter.
+- **Appareils** signale une batterie sous 20 %. Si un appareil dort, son dernier relevé est estompé et porte son heure.
+- **Bureaux** montre chaque bureau virtuel ; un clic y mène.
+- **Rappels** s'ajoutent depuis la carte : cliquez sur « Nouveau rappel » et tapez.
 - **Agenda** et **Courriels** ont besoin qu'Outlook classique soit ouvert.
 - **Réseau** donne les débits en bits par seconde, comme les fournisseurs d'accès.
 

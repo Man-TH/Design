@@ -2,6 +2,19 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## 1.3.0 (2026-12-22)
+
+- Widgets, menus, tooltips and the dock now leave their backgrounds, shadows and gauges to Windows composition. The dock resizes
+  twice as fast, menus open sooner, and Design uses less memory when idle.
+- Widgets light up under the pointer, gauges glide to their new value, and widgets hidden behind a window stop updating.
+- Weather says when the rain should start or stop, with the amount drawn under the temperature curve.
+- Devices shows larger batteries and says which one to charge. A reading taken before a device fell asleep is dimmed and dated.
+  Fixed: Logitech batteries could show the level of another device, or an outdated one.
+- Desktops shows full-size thumbnails and a "New" tile. Reminders can be added from the card. The small calendar shows the week.
+- Files, Shortcuts, Countdowns and Devices use the whole card, however many items they have.
+- The live island takes on the colour of the album cover, and its content rises as it opens.
+- Busiest apps and Screen time show the names people know instead of file names.
+
 ## 1.2.0 (2026-12-22)
 
 - Win+T goes to the dock and Win+B to the bar; both can be used entirely from the keyboard.

@@ -8,18 +8,18 @@ namespace Design.Natif
 {
     // Charge des souris, claviers et casques Logitech, que Windows ne connaît pas. On la demande à l'appareil
     // en HID++ 2.0, sur la collection fabricant du récepteur (page 0xFF00, rapports de 20 octets). On
-    // n'envoie que des questions : nom, type, charge. SW_ID identifie nos réponses parmi celles des logiciels
-    // de Logitech. À appeler hors du fil de l'interface.
+    // n'envoie que des questions : nom, type, charge. Chaque question porte un numéro, qui distingue sa
+    // réponse de celles des autres logiciels. À appeler hors du fil de l'interface.
     public static class Logitech
     {
         const ushort VID = 0x046D;
-        const byte LONG = 0x11, SW_ID = 0x0A, ERREUR_20 = 0xFF, ERREUR_10 = 0x8F;
+        const byte LONG = 0x11, ERREUR_20 = 0xFF, ERREUR_10 = 0x8F;
         const int ATTENTE_MS = 400;
         // Fonctions utilisées : racine (0x0000), nom et type (0x0005), charge unifiée (0x1004), niveau
         // (0x1000), tension (0x1001).
         const ushort NOM = 0x0005, UNIFIEE = 0x1004, NIVEAU = 0x1000, TENSION = 0x1001;
 
-        public sealed class Lu { public string Nom; public int Type = -1; public int Pourcent = -1; public bool EnCharge; public bool Recepteur; public DateTime Vu; }
+        public sealed class Lu { public string Nom; public int Type = -1; public int Pourcent = -1; public bool EnCharge; public bool Recepteur, Present; public DateTime Vu; }
 
         // Un appareil en veille ne répond pas : on montre son dernier relevé s'il a moins de GARDE et que le
         // récepteur est toujours branché. Ce relevé est gardé dans appareils.txt pour survivre à un
@@ -56,10 +56,11 @@ namespace Design.Natif
                                 var a = Appareil(fs, idx);
                                 lock (derniers)
                                 {
-                                    if (a != null) { a.Recepteur = idx != 0xFF; a.Vu = maintenant; derniers[cle] = a; nouveau = true; }
-                                    else { Lu ancien; if (derniers.TryGetValue(cle, out ancien) && Garde(ancien.Vu, maintenant)) a = ancien; }
+                                    if (a != null) { a.Recepteur = idx != 0xFF; a.Vu = maintenant; derniers[cle] = a; nouveau = true; a.Present = true; }
+                                    else { Lu ancien; if (derniers.TryGetValue(cle, out ancien) && Garde(ancien.Vu, maintenant)) a = Souvenir(ancien, derniers.Values); }
                                 }
                                 if (a != null) l.Add(a);
+                                if (a != null && idx == 0xFF) break;   // par câble, il répond à tous les numéros
                             }
                         }
                     }
@@ -112,6 +113,15 @@ namespace Design.Natif
             return true;
         }
 
+        // Dernier relevé connu d'un appareil muet. Il a pu être lu depuis par son câble : le plus récent des deux vaut. On ne
+        // sait pas s'il charge encore.
+        public static Lu Souvenir(Lu ancien, IEnumerable<Lu> tous)
+        {
+            var r = ancien;
+            foreach (var x in tous) if (x.Nom == ancien.Nom && x.Vu > r.Vu) r = x;
+            return new Lu { Nom = r.Nom, Type = r.Type, Pourcent = r.Pourcent, Recepteur = ancien.Recepteur, Vu = r.Vu };
+        }
+
         public static bool Garde(DateTime vu, DateTime maintenant) { return maintenant - vu < GARDE; }
 
         static Lu Appareil(FileStream fs, byte idx)
@@ -134,24 +144,34 @@ namespace Design.Natif
             }
             var t = Demander(fs, idx, (byte)fNom, 2, null);
             if (t != null) a.Type = t[4];
-            int f;
-            byte[] r;
-            if ((f = Fonction(fs, idx, UNIFIEE)) > 0 && (r = Demander(fs, idx, (byte)f, 1, null)) != null)
+            foreach (ushort code in new[] { UNIFIEE, NIVEAU, TENSION })
             {
-                a.Pourcent = r[4] <= 100 ? r[4] : -1;
-                a.EnCharge = r[6] >= 1 && r[6] <= 3;
-            }
-            else if ((f = Fonction(fs, idx, NIVEAU)) > 0 && (r = Demander(fs, idx, (byte)f, 0, null)) != null)
-            {
-                a.Pourcent = r[4] <= 100 && r[4] > 0 ? r[4] : -1;
-                a.EnCharge = r[6] >= 1 && r[6] <= 3;
-            }
-            else if ((f = Fonction(fs, idx, TENSION)) > 0 && (r = Demander(fs, idx, (byte)f, 0, null)) != null)
-            {
-                a.Pourcent = PourcentDeTension(r[4] << 8 | r[5]);
-                a.EnCharge = (r[6] & 0x80) != 0;
+                int f = Fonction(fs, idx, code);
+                if (f == 0) continue;
+                var r = f < 0 ? null : Demander(fs, idx, (byte)f, code == UNIFIEE ? 1 : 0, null);
+                if (r == null || r[2] != f) return null;   // rendormi en route : son dernier relevé reste
+                Charge(code, r, a);
+                break;
             }
             return string.IsNullOrEmpty(a.Nom) ? null : a;
+        }
+
+        // Charge et état d'une réponse. Branché ne veut pas dire en charge : une fois pleine, la batterie ne charge plus.
+        public static void Charge(ushort code, byte[] r, Lu a)
+        {
+            bool pleine;
+            if (code == TENSION)
+            {
+                bool secteur = (r[6] & 0x80) != 0; int etat = r[6] & 7;
+                a.Pourcent = PourcentDeTension(r[4] << 8 | r[5]);
+                pleine = secteur && etat == 1; a.EnCharge = secteur && etat == 0;
+            }
+            else
+            {
+                a.Pourcent = r[4] <= 100 && (r[4] > 0 || code == UNIFIEE) ? r[4] : -1;
+                pleine = r[6] == 3; a.EnCharge = r[6] == 1 || r[6] == 2 || (code == NIVEAU && r[6] == 4);
+            }
+            if (pleine) a.Pourcent = 100;
         }
 
         // Charge estimée d'après la tension à vide d'un élément lithium-ion de 3,7 V, interpolée sur sa
@@ -186,10 +206,16 @@ namespace Design.Natif
             return r[4];
         }
 
+        // Le numéro change à chaque question. Un appareil qui se réveille répond en retard : sa réponse, gardée au même
+        // numéro, passait pour celle de la question suivante.
+        static int tour;
+        public static byte Numero(int tour) { return (byte)(8 + (tour & 7)); }
+
         static byte[] Demander(FileStream fs, byte idx, byte fonction, int appel, byte[] parametres)
         {
+            byte numero = Numero(System.Threading.Interlocked.Increment(ref tour));
             var o = new byte[20];
-            o[0] = LONG; o[1] = idx; o[2] = fonction; o[3] = (byte)(appel << 4 | SW_ID);
+            o[0] = LONG; o[1] = idx; o[2] = fonction; o[3] = (byte)(appel << 4 | numero);
             if (parametres != null) Array.Copy(parametres, 0, o, 4, Math.Min(16, parametres.Length));
             fs.Write(o, 0, 20);
             var fin = DateTime.UtcNow.AddMilliseconds(ATTENTE_MS);
@@ -202,8 +228,8 @@ namespace Design.Natif
                 if (!ar.AsyncWaitHandle.WaitOne(reste)) { Hid.Annuler(fs.SafeFileHandle); try { fs.EndRead(ar); } catch (Exception) { } return null; }
                 int n = fs.EndRead(ar);
                 if (n < 7 || b[1] != idx) continue;
-                if (b[2] == fonction && (b[3] & 0x0F) == SW_ID) return b;
-                if ((b[2] == ERREUR_20 || b[2] == ERREUR_10) && b[3] == fonction) return b;
+                if (b[2] == fonction && (b[3] & 0x0F) == numero) return b;
+                if ((b[2] == ERREUR_20 || b[2] == ERREUR_10) && b[3] == fonction && (b[4] & 0x0F) == numero) return b;
             }
         }
     }

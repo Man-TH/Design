@@ -28,6 +28,7 @@ namespace Design.Essais
             Langue.Forcer("en");
             try
             {
+                Egal("New reminder", Design.Widgets.Rappels.Nouveau, "ligne d'ajout des rappels en anglais");
                 Egal("Ctrl+Shift+Esc", Langue.Touches("Ctrl+Maj+Échap"), "raccourci lu en anglais");
                 Egal("Win+Ctrl+Right", Langue.Touches("Win+Ctrl+Droite"), "raccourci à flèche lu en anglais");
                 Egal("14 Jul", new DateTime(2026, 7, 14).ToString(Langue.JourMois, Langue.Culture), "date courte en anglais : mois en lettres");

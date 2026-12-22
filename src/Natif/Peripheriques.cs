@@ -17,6 +17,7 @@ namespace Design.Natif
         public int Pourcent = -1;      // charge connue, de 0 à 100 ; -1 : sans batterie ou charge inconnue
         public bool EnCharge;
         public string Liaison = "";    // Bluetooth, Récepteur, USB, Câble
+        public DateTime? Releve;       // heure du relevé quand l'appareil dort ; nul : il vient de répondre
     }
 
     // Appareils reliés au PC, avec leur charge quand on peut la lire : batterie ou onduleur, Logitech
@@ -29,7 +30,7 @@ namespace Design.Natif
         {
             var l = new List<Peripherique>();
             Systeme(l);
-            Source("Logitech", delegate { foreach (var a in Logitech.Lire()) l.Add(new Peripherique { Nom = a.Nom, Genre = Logitech.Genre(a.Type) == GenreAppareil.Autre ? GenreDuNom(a.Nom) : Logitech.Genre(a.Type), Pourcent = a.Pourcent, EnCharge = a.EnCharge, Liaison = a.Recepteur ? Langue.T("Récepteur", "Receiver") : Langue.T("Câble", "Cable") }); });
+            Source("Logitech", delegate { foreach (var a in Logitech.Lire()) l.Add(new Peripherique { Nom = a.Nom, Genre = Logitech.Genre(a.Type) == GenreAppareil.Autre ? GenreDuNom(a.Nom) : Logitech.Genre(a.Type), Pourcent = a.Pourcent, EnCharge = a.EnCharge, Releve = a.Present ? (DateTime?)null : a.Vu, Liaison = a.Recepteur ? Langue.T("Récepteur", "Receiver") : Langue.T("Câble", "Cable") }); });
             Source("Bluetooth basse énergie", delegate { BasseEnergie(l); });
             Source("Bluetooth (charge)", delegate { ChargesDuPilote(l); });
             Source("Bluetooth (connectés)", delegate { Connectes(l); });
@@ -45,7 +46,8 @@ namespace Design.Natif
         }
 
         // Un même appareil peut être vu par deux sources (Logitech en Bluetooth, casque et sa sortie audio).
-        // On garde la première place et la charge connue.
+        // On garde la première place et la charge la plus fraîche : une souris branchée vit aussi dans la mémoire de son
+        // récepteur, avec sa charge d'avant.
         public static List<Peripherique> Fondre(List<Peripherique> l)
         {
             var r = new List<Peripherique>();
@@ -54,10 +56,14 @@ namespace Design.Natif
                 if (string.IsNullOrEmpty(p.Nom)) continue;
                 var meme = r.Find(x => Meme(x.Nom, p.Nom));
                 if (meme == null) { r.Add(p); continue; }
-                if (meme.Pourcent < 0 && p.Pourcent >= 0) { meme.Pourcent = p.Pourcent; meme.EnCharge = p.EnCharge; }
+                if (p.Pourcent < 0 || (meme.Pourcent >= 0 && !PlusFrais(p, meme))) continue;
+                if (meme.Pourcent >= 0) meme.Liaison = p.Liaison;
+                meme.Pourcent = p.Pourcent; meme.EnCharge = p.EnCharge; meme.Releve = p.Releve;
             }
             return r;
         }
+
+        static bool PlusFrais(Peripherique a, Peripherique b) { return b.Releve.HasValue && (!a.Releve.HasValue || a.Releve.Value > b.Releve.Value); }
 
         // Vrai si les noms sont égaux ou si l'un contient l'autre (« Casque (WH-1000XM4) » et « WH-1000XM4
         // »).

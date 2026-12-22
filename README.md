@@ -2,14 +2,14 @@
 
 # Design
 
-A top bar, a dock, a live island, a launcher and desktop widgets for Windows, in one 700 KB executable.
+A top bar, a dock, a live island, a launcher and desktop widgets for Windows, in one 750 KB executable.
 
 [![Checks](https://github.com/Man-TH/design/actions/workflows/verifier.yml/badge.svg)](https://github.com/Man-TH/design/actions/workflows/verifier.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 English · [Français](README.fr.md)
 
-<img src="docs/images/en/desktop.png" alt="The Windows desktop with the top bar, a column of widgets and the dock" width="100%">
+<img src="docs/images/en/cover.jpg" alt="Design: the live island, five widgets and the dock, lit from behind" width="100%">
 
 </div>
 
@@ -17,6 +17,8 @@ Design hides the Windows taskbar while it runs and puts it back when you quit. T
 administrator rights, and it uses around 70 MB of memory when idle.
 
 ## What you get
+
+<img src="docs/images/en/desktop.jpg" alt="The Windows desktop with the top bar, a column of widgets and the dock" width="100%">
 
 **Top bar.** The active app and its menus on the left; notification icons, network, volume and clock on the right. Scroll on
 the volume to change it, middle-click to mute.
@@ -32,14 +34,17 @@ download, a screenshot you just took. When an app is listening to your microphon
 **Launcher.** Alt+Space opens one field for apps, open windows, Windows Settings pages, your files, quick commands and sums. Type
 "brightness" and you land on Display; type `15% of 240` and Enter copies the result.
 
-**Widgets.** 25 of them, in up to three sizes: calendar, weather, reminders, notes, screen time, system load, network and more.
+<img src="docs/images/en/demo.webp" alt="The dock magnifies under the pointer, then the launcher opens and finds an app" width="100%">
 
-<img src="docs/images/en/widgets.png" alt="Eleven widgets filled with sample data" width="100%">
+**Widgets.** 25 of them, in up to three sizes: calendar, weather, reminders, notes, screen time, system load, network and more. Weather says when
+the rain starts and when it stops; Devices says which battery to charge first.
+
+<img src="docs/images/en/widgets.jpg" alt="Eleven widgets filled with sample data" width="100%">
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/en/menu.png" alt="The system menu, open"></td>
-<td width="50%"><img src="docs/images/en/dock.png" alt="The dock, one icon magnified under the pointer"></td>
+<td width="50%"><img src="docs/images/en/menu.jpg" alt="The system menu, open"></td>
+<td width="50%"><img src="docs/images/en/dock.jpg" alt="The dock, one icon magnified under the pointer"></td>
 </tr>
 </table>
 

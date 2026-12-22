@@ -78,6 +78,26 @@ namespace Design.Widgets
             }
         }
 
+        // Atmosphère qui vit derrière la météo.
+        public static Ambiance Vie(int icone, bool jour)
+        {
+            switch (icone)
+            {
+                case 0: case 1: return jour ? Ambiance.Soleil : Ambiance.Etoiles;
+                case 2: case 3: return jour ? Ambiance.Nuages : Ambiance.Etoiles;
+                case 4: case 5: return Ambiance.Nuages;
+                case 6: return Ambiance.Pluie;
+                case 7: return Ambiance.Neige;
+                default: return Ambiance.Orage;
+            }
+        }
+
+        public static Couleur TeinteVie(int icone)
+        {
+            if (icone <= 1) return new Couleur(255, 232, 178, .46f);
+            return icone <= 5 ? new Couleur(255, 255, 255, .20f) : new Couleur(210, 228, 250, 1f);
+        }
+
         // Étoiles à places fixes (graine).
         public static void Etoiles(Pinceau p, RectF z, int n, int graine)
         {

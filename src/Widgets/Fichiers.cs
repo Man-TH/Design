@@ -55,11 +55,13 @@ namespace Design.Widgets
             maintenant = t;
             int o = choix;
             var l = new Lus { Onglet = o, Documents = o == 0 ? Natif.Recents.Lire(MAX) : Derniers(Dossier(o), o == 2 ? VIGNETTES : MAX, o == 2) };
-            foreach (var d in l.Documents) if (o == 2) Vignette(d.Chemin); else Icone(d.Chemin);
+            foreach (var d in l.Documents) if (o == 2) Vignette(d.Chemin); else { Icone(d.Chemin); Lieu(d.Chemin); }
             lus = l;
         }
 
-        ImagePixels Vignette(string chemin) { return vignettes.GetOrAdd(chemin, c => Applications.Vignette(c, 128)); }
+        ImagePixels Vignette(string chemin) { return vignettes.GetOrAdd(chemin, c => Applications.Vignette(c, 192)); }
+        readonly ConcurrentDictionary<string, string> dossiers = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        void Lieu(string chemin) { string d = Path.GetDirectoryName(chemin); if (!string.IsNullOrEmpty(d)) dossiers.GetOrAdd(d, x => DossiersConnus.Nom(x) ?? (Path.GetFileName(x).Length > 0 ? Path.GetFileName(x) : x)); }
         ImagePixels Icone(string chemin) { return icones.GetOrAdd(Path.GetExtension(chemin), e => Applications.IconeApart(chemin, ICONE * 2)); }
 
         // Fichiers les plus récents d'un dossier, sans les téléchargements en cours ni les fichiers cachés.
@@ -126,12 +128,15 @@ namespace Design.Widgets
             }
             if (vus.Onglet == 2)
             {
-                float lv = (s.L - 3 * 8) / 4f, hv = Math.Min(s.B - y - 18, lv * .75f);
+                // En grand, deux par rangée : une capture se reconnaît à son contenu.
+                int parRang = s.Grand ? 2 : VIGNETTES;
+                float lv = (s.L - (parRang - 1) * 8) / parRang, hv = Math.Min((s.B - y) * parRang / VIGNETTES - 20, lv * .75f);
                 for (int i = 0; i < docs.Count && i < VIGNETTES; i++)
                 {
                     var d = docs[i]; string c = d.Chemin;
                     ImagePixels v = Vignette(c);
-                    var r = new RectF(s.G + i * (lv + 8), y, s.G + i * (lv + 8) + lv, y + hv);
+                    float xv = s.G + i % parRang * (lv + 8), yv = y + i / parRang * (hv + 20);
+                    var r = new RectF(xv, yv, xv + lv, yv + hv);
                     s.P.RemplirArrondi(r, 6, new Couleur(255, 255, 255, .08f));
                     if (v != null)
                     {
@@ -143,7 +148,10 @@ namespace Design.Widgets
                 }
                 return;
             }
-            float h = 26;
+            // Peu de documents : chacun prend deux lignes, avec une icône plus grande et son dossier.
+            float ample = Math.Min(46, (s.B + 4 - y) / docs.Count);
+            bool deux = ample >= 40;
+            float h = deux ? ample : 26, ti = deux ? 32 : ICONE;
             for (int i = 0; i < docs.Count && y + h <= s.B + 4; i++, y += h)
             {
                 var d = docs[i];
@@ -151,10 +159,13 @@ namespace Design.Widgets
                 ImagePixels ic; icones.TryGetValue(Path.GetExtension(chemin), out ic);   // lue par Relire, hors du dessin
                 var ligne = new RectF(s.G - 6, y, s.D + 6, y + h);
                 if (s.Survol("f:" + chemin)) s.P.RemplirArrondi(ligne, 7, new Couleur(255, 255, 255, .08f));
-                if (ic != null) s.P.Image(ic, new RectF(s.G, y + 3, s.G + ICONE, y + 3 + ICONE), 1);
+                if (ic != null) s.P.Image(ic, new RectF(s.G, y + (h - ti) / 2, s.G + ti, y + (h + ti) / 2), 1);
                 string age = Natif.Recents.Depuis(d.Quand, maintenant);
                 float la = Scene.Largeur(age, Theme.WidgetLegende) + 2, f = Fraicheur(maintenant - d.Quand);
-                s.Ecrire(d.Nom, new RectF(s.G + ICONE + 9, y, s.D - la - 18, y + h), Theme.WidgetTexte, Theme.Texte);
+                float xn = s.G + ti + 9, dn = s.D - la - 18, cy = y + h / 2;
+                s.Ecrire(d.Nom, deux ? new RectF(xn, cy - 17, dn, cy + 1) : new RectF(xn, y, dn, y + h), Theme.WidgetTexte, Theme.Texte);
+                string lieu;
+                if (deux && dossiers.TryGetValue(Path.GetDirectoryName(chemin) ?? "", out lieu)) s.Ecrire(lieu, new RectF(xn, cy, dn, cy + 16), Theme.WidgetLegende, Theme.Texte2);
                 s.P.Disque(s.D - la - 7, y + h / 2, 3, Theme.Bleu.Opacite(f));
                 s.Ecrire(age, new RectF(s.D - la, y, s.D, y + h), Theme.WidgetLegende, Theme.Texte.Opacite(.35f + .5f * f), DirectWrite.ALIGNE_FIN);
                 s.Zone("f:" + chemin, ligne, delegate { Applications.Lancer(chemin); });

@@ -87,18 +87,21 @@ namespace Design.Natif
             return n;
         }
 
+        // Certaines applications s'annoncent par leur fichier (« Lecteur.exe ») : le nom suffit.
+        public static string SansExtension(string n) { return n != null && n.Length > 4 && n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? ApplicationActive.NomDepuis(null, n) : n; }
+
         static string LireNom(string id)
         {
             // Un exécutable porte le nom de sa description (« Windows PowerShell »), pas celui de son
             // fichier.
             if (EstChemin(id) && id.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return ApplicationActive.NomAffiche(id, Path.GetFileName(id));
             var e = Element(id);
-            if (e == null) return EstChemin(id) ? ApplicationActive.NomAffiche(id, Path.GetFileName(id)) : id;
+            if (e == null) return EstChemin(id) ? ApplicationActive.NomAffiche(id, Path.GetFileName(id)) : SansExtension(id);
             try
             {
                 IntPtr p;
-                if (e.GetDisplayName(0, out p) != 0 || p == IntPtr.Zero) return id;
-                try { return Marshal.PtrToStringUni(p); } finally { Marshal.FreeCoTaskMem(p); }
+                if (e.GetDisplayName(0, out p) != 0 || p == IntPtr.Zero) return SansExtension(id);
+                try { return SansExtension(Marshal.PtrToStringUni(p)); } finally { Marshal.FreeCoTaskMem(p); }
             }
             finally { Marshal.ReleaseComObject(e); }
         }

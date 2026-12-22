@@ -110,7 +110,7 @@ namespace Design.Natif
                     v.Brush = compositeur.CreateHostBackdropBrush();
                     v.Clip = compositeur.CreateGeometricClip(compositeur.CreateRoundedRectangleGeometry());
                     v.Opacity = endormie ? 0 : opacite;
-                    racine.Children.InsertAtTop(v);
+                    if (dessus != null) racine.Children.InsertBelow(v, dessus); else racine.Children.InsertAtTop(v);
                     verres.Add(v);
                 }
                 var f = formes[i];
@@ -125,6 +125,23 @@ namespace Design.Natif
 
         public void Deplacer(int x, int y) { Cadrer(x, y, l, h); }
 
+        // Ombre, fond et lumière composés par Windows autour du verre, à la première demande.
+        Decor decor;
+        ContainerVisual sous, dessus;
+        public Decor Decor
+        {
+            get
+            {
+                if (decor != null) return decor;
+                sous = compositeur.CreateContainerVisual(); dessus = compositeur.CreateContainerVisual();
+                racine.Children.InsertAtBottom(sous); racine.Children.InsertAtTop(dessus);
+                decor = new Decor(compositeur, sous, dessus);
+                return decor;
+            }
+        }
+        // Au cube pour l'ombre : tant que le verre n'est pas plein, elle se verrait au travers.
+        void OpaciteDecor(float o) { if (decor != null) { sous.Opacity = o * o * o; dessus.Opacity = o; } }
+
         // Le verre paraît et s'efface avec sa surface. L'opacité se donne à chaque forme : sur leur conteneur,
         // Windows composerait à part et le flou ne verrait plus l'arrière-plan.
         public void Presenter(float opacite, float echelle, float pivotX, float pivotY)
@@ -132,7 +149,7 @@ namespace Design.Natif
             racine.CenterPoint = new Vector3(pivotX, pivotY, 0);
             racine.Scale = new Vector3(echelle, echelle, 1);
             this.opacite = opacite;
-            if (!endormie) foreach (var v in verres) v.Opacity = opacite;
+            if (!endormie) { foreach (var v in verres) v.Opacity = opacite; OpaciteDecor(opacite); }
         }
         float opacite = 1;
 
@@ -144,20 +161,20 @@ namespace Design.Natif
             if (!Visible) return;
             Visible = false; endormie = true;
             foreach (var v in verres) v.Opacity = 0;
+            OpaciteDecor(0);
         }
 
         // Redimensionner la fenêtre prend de 2 à 10 ms, trop pour le faire à chaque image quand le dock
         // s'agrandit ou que son étiquette glisse. Elle garde donc une marge, et seules les formes bougent dans la composition. Elle ne
         // change que si la surface sort de la marge ou devient bien plus petite.
-        const int MARGE_H = 48;
-        public int MargeL = 192;
+        public int MargeL = 192, MargeH = 48;
         void Cadrer(int x, int y, int l, int h)
         {
             this.x = x; this.y = y; this.l = l; this.h = h;
             bool dedans = x >= fx && y >= fy && x + l <= fx + fl && y + h <= fy + fh;
-            if (!dedans || fl > l * 2 + 4 * MargeL || fh > h * 2 + 4 * MARGE_H)
+            if (!dedans || fl > l * 2 + 4 * MargeL || fh > h * 2 + 4 * MargeH)
             {
-                int mx = Math.Max(MargeL, l / 4), my = Math.Max(MARGE_H, h / 4);
+                int mx = Math.Max(MargeL, l / 4), my = Math.Max(MargeH, h / 4);
                 fx = x - mx; fy = y - my; fl = l + 2 * mx; fh = h + 2 * my;
                 Win32.SetWindowPos(Hwnd, IntPtr.Zero, fx, fy, fl, fh, Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE);
             }
@@ -173,6 +190,7 @@ namespace Design.Natif
             {
                 endormie = false;
                 foreach (var v in verres) v.Opacity = opacite;
+                OpaciteDecor(opacite);
                 if (Win32.GetWindow(Hwnd, Win32.GW_HWNDPREV) != dessus) PoserSous(dessus);
                 return;
             }
@@ -195,6 +213,7 @@ namespace Design.Natif
         {
             foreach (var v in verres) v.Dispose();
             verres.Clear();
+            if (decor != null) { decor.Dispose(); decor = null; }
             if (racine != null) { racine.Dispose(); racine = null; }
             if (cible != null) { cible.Dispose(); cible = null; }
             if (Hwnd != IntPtr.Zero) { Win32.DestroyWindow(Hwnd); Hwnd = IntPtr.Zero; }

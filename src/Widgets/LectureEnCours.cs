@@ -72,6 +72,7 @@ namespace Design.Widgets
             var c = e.Pochette == null ? Theme.Rose : dominante;
             s.Fond(Scene.Nuance(c, -.35f).Opacite(.94f), Scene.Nuance(c, -.75f).Opacite(.94f), 20);
             s.Halo(.2f, .2f, .7f, .8f, c.Opacite(.30f));
+            if (e.EnLecture) s.Animer(Ambiance.Ecoute, Scene.Nuance(c, .25f));
             var rp = new RectF(s.G, s.H, s.G + cote, s.H + cote);
             if (im != null) { s.P.Halo(rp.G + cote / 2f, rp.H + cote / 2f + 6, cote * .62f, cote * .62f, new Couleur(0, 0, 0, .35f)); s.P.Image(im, rp, 1); }
             else { s.P.RemplirArrondi(rp, 10, new Couleur(255, 255, 255, .12f)); s.Glyphe("\uEC4F", (rp.G + rp.D) / 2, (rp.H + rp.B) / 2, Theme.WidgetGlypheGrand, Theme.Texte2); }

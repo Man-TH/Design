@@ -6,7 +6,8 @@ using Design.Natif;
 
 namespace Design.Widgets
 {
-    // Ombre d'une carte, dans sa propre fenêtre transparente à la souris.
+    // Ombre d'une carte, dans sa propre fenêtre transparente à la souris. Ne sert que sur les versions de Windows qui ne
+    // composent pas le fond des cartes.
     sealed class OmbreCarte : Surface
     {
         RectF carte;
@@ -47,7 +48,9 @@ namespace Design.Widgets
         public Action<Carte> Deposee;               // lâchée : sa position est celle voulue
         public Action<Carte> Rendue;                // geste annulé : remise à sa place
 
-        readonly OmbreCarte ombre = new OmbreCarte();
+        OmbreCarte ombre;   // nulle quand Windows compose le fond
+        readonly Fond fond = new Fond();
+        Decor decor;
         Format format;
         RectF cadre;
         bool appui, glisse, avalerDroit;
@@ -70,10 +73,11 @@ namespace Design.Widgets
             if (glisse) Annuler();
             bool meme = w == Widget && f == format;
             Widget = w;
-            if (w == null) { if (Visible) { Masquer(); ombre.Masquer(); } return; }
+            if (w == null) { if (Visible) { Masquer(); if (ombre != null) ombre.Masquer(); } return; }
+            if (decor == null && ombre == null) { decor = Decor; if (decor == null) ombre = new OmbreCarte(); }
             int l = (int)Grille.Largeur(f), h = (int)Grille.Hauteur(f);
             format = f; cadre = new RectF(0, 0, l, h);
-            if (!Visible || l != Largeur || h != Hauteur) { Placer(x, y, l, h); ombre.Poser(x, y, l, h); }
+            if (!Visible || l != Largeur || h != Hauteur) { Placer(x, y, l, h); if (ombre != null) ombre.Poser(x, y, l, h); }
             else
             {
                 if (x != X || y != Y)
@@ -82,7 +86,7 @@ namespace Design.Widgets
                 }
                 if (!meme) Redessiner();
             }
-            if (!Visible) { Afficher(false); ombre.Afficher(false); }
+            if (!Visible) { Afficher(false); if (ombre != null) ombre.Afficher(false); }
         }
 
         // Déplacer une fenêtre en couche coûte plusieurs millisecondes à Windows, et une carte en a deux. Une seule
@@ -94,6 +98,7 @@ namespace Design.Widgets
             foreach (var p in lot)
             {
                 s.Add(p.Key); x.Add(p.Value.X); y.Add(p.Value.Y);
+                if (p.Key.ombre == null) continue;
                 s.Add(p.Key.ombre); x.Add(p.Value.X - OmbreCarte.Marge); y.Add(p.Value.Y - OmbreCarte.Marge);
             }
             DeplacerEnsemble(s.ToArray(), x.ToArray(), y.ToArray());
@@ -103,7 +108,7 @@ namespace Design.Widgets
         public void Ranger(IntPtr dessus)
         {
             PoserSous(dessus);
-            ombre.PoserSous(Dessous);
+            if (ombre != null) ombre.PoserSous(Dessous);
         }
 
         // Fenêtres de la carte : elle-même, sa plaque de verre et son ombre.
@@ -111,8 +116,12 @@ namespace Design.Widgets
         {
             f.Add(Hwnd);
             if (Dessous != Hwnd) f.Add(Dessous);
-            if (ombre.Visible) f.Add(ombre.Hwnd);
+            if (ombre != null && ombre.Visible) f.Add(ombre.Hwnd);
         }
+
+        protected override int MargeVerre { get { return MARGE_DECOR; } }
+        protected override int MargeVerreHaut { get { return MARGE_DECOR; } }
+        const int MARGE_DECOR = 72;   // place de l'ombre, saisie comprise
 
         protected override float RayonVerre { get { return Theme.WidgetRayon; } }
         protected override void FormesVerre(List<RectF> formes) { if (Widget != null) formes.Add(cadre); }
@@ -124,11 +133,26 @@ namespace Design.Widgets
             Action menu = delegate { if (Menu != null) Menu(w); };
             // La carte entière est cliquable ; les boutons, déclarés après, passent devant.
             DeclarerZone(w.Cle, cadre, w.Ouvrir, menu);
-            var s = new Scene(p, cadre, format, w.Cle, EstSurvolee, (cle, r, clic) => DeclarerZone(cle, r, clic, menu), Hwnd);
+            var s = new Scene(p, cadre, format, w.Cle, EstSurvolee, (cle, r, clic) => DeclarerZone(cle, r, clic, menu), Hwnd, decor == null ? null : fond);
             s.Commencer();
             try { w.Peindre(s); }
             catch (Exception e) { Journal.Erreur("Widget " + w.Cle + " : " + e.Message); }
             s.Finir();
+            if (decor == null) return;
+            decor.Tailler(cadre.D, cadre.B, Theme.WidgetRayon, Theme.WidgetOmbre, Theme.WidgetOmbreFlou, Theme.WidgetOmbreDecalage);
+            decor.Poser(fond);
+        }
+
+        // Le bureau vient de paraître : l'atmosphère des cartes joue quelques secondes.
+        public void Vivre() { if (decor != null && Visible) decor.Vivre(); }
+
+        // Lumière sous la souris et ombre plus marquée : la carte répond avant le clic, sans être repeinte.
+        bool eclairee;
+        void Eclairer(bool survol)
+        {
+            if (decor == null) return;
+            if (survol != eclairee && survol && !glisse) decor.Vivre();
+            eclairee = survol; decor.Attention(survol, glisse);
         }
 
         protected override IntPtr Message(int msg, IntPtr wp, IntPtr lp, ref bool traite)
@@ -151,6 +175,7 @@ namespace Design.Widgets
                     if (Widget != null) { var c = Win32.PlaceDuMessage(); appui = true; ax = c.X; ay = c.Y; ox = X; oy = Y; }
                     break;
                 case Win32.WM_MOUSEMOVE:
+                    if (decor != null) { decor.Eclairer(DansX(Win32.BasMot(lp)), DansY(Win32.HautMot(lp))); if (!eclairee) Eclairer(true); }
                     if (!appui) break;
                     if (((long)wp & MK_LBUTTON) == 0) { if (glisse) Lacher(); else appui = false; traite = glisse; break; }
                     {
@@ -167,11 +192,15 @@ namespace Design.Widgets
                             GetAsyncKeyState(VK_ESCAPE);
                             Win32.SetTimer(Hwnd, new IntPtr(MINUTERIE_ECHAP), 15, IntPtr.Zero);
                             Ranger(IntPtr.Zero);
+                            if (decor != null) decor.Attention(true, true);
                             if (Saisie != null) Saisie(this);
                         }
                         Suivre(ox + dx, oy + dy);
                         traite = true;
                     }
+                    break;
+                case Win32.WM_MOUSELEAVE:
+                    if (eclairee) Eclairer(false);
                     break;
                 case Win32.WM_LBUTTONUP:
                     appui = false;
@@ -190,13 +219,14 @@ namespace Design.Widgets
             return IntPtr.Zero;
         }
 
-        void Suivre(int x, int y) { Deplacer(x, y); ombre.Suivre(x, y); }
+        void Suivre(int x, int y) { Deplacer(x, y); if (ombre != null) ombre.Suivre(x, y); }
 
         void Finir()
         {
             glisse = false; appui = false;
             Win32.KillTimer(Hwnd, new IntPtr(MINUTERIE_ECHAP));
             Win32.ReleaseCapture();
+            if (decor != null) decor.Attention(eclairee, false);
         }
 
         void Lacher()
@@ -214,7 +244,7 @@ namespace Design.Widgets
             if (Rendue != null) Rendue(this);
         }
 
-        public override void Dispose() { ombre.Dispose(); base.Dispose(); }
+        public override void Dispose() { if (ombre != null) ombre.Dispose(); base.Dispose(); }
 
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
     }

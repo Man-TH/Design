@@ -51,7 +51,7 @@ namespace Design.Widgets
             if (nuit)
             {
                 s.Fond(new Couleur(0x06, 0x0A, 0x1E, .97f), new Couleur(0x1B, 0x22, 0x4A, .97f), 0);
-                Pictos.Etoiles(s.P, s.Cadre, s.Petit ? 18 : 34, 3);
+                if (!s.Animer(Ambiance.Etoiles, Theme.Texte)) Pictos.Etoiles(s.P, s.Cadre, s.Petit ? 18 : 34, 3);
             }
             else if (doree) s.Fond(new[] { new Couleur(0x2A, 0x36, 0x6E, .95f), new Couleur(0xB4, 0x5A, 0x6E, .95f), new Couleur(0xF4, 0xA2, 0x55, .95f) }, new[] { 0f, .6f, 1f }, 0);
             else s.Fond(new Couleur(0x1D, 0x5C, 0xB5, .95f), new Couleur(0x73, 0xAE, 0xE0, .95f), 0);

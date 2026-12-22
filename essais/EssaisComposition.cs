@@ -270,6 +270,23 @@ namespace Design.Essais
             Verifier(Peripheriques.EstEcran("NVIDIA High Definition Audio") && !Peripheriques.EstEcran("Realtek(R) Audio"), "audio : la sortie HDMI d'une carte graphique est l'écran");
             var fondus = Peripheriques.Fondre(new List<Peripherique> { new Peripherique { Nom = "MX Keys", Liaison = "Bluetooth" }, new Peripherique { Nom = "MX Keys", Pourcent = 25 }, new Peripherique { Nom = "Casque (WH-1000XM4)" }, new Peripherique { Nom = "WH-1000XM4" } });
             Verifier(fondus.Count == 2 && fondus[0].Pourcent == 25, "appareils : vu par deux voies, compté une fois, la charge connue l'emporte");
+            Func<int, DateTime?, string, Peripherique> pile = (pc, vu, par) => new Peripherique { Nom = "Souris G", Pourcent = pc, Releve = vu, EnCharge = !vu.HasValue, Liaison = par };
+            foreach (bool dabord in new[] { true, false })
+            {
+                var dort = pile(22, vuLe, "Récepteur"); var branchee = pile(100, null, "Câble");
+                var une = Peripheriques.Fondre(dabord ? new List<Peripherique> { dort, branchee } : new List<Peripherique> { branchee, dort });
+                Verifier(une.Count == 1 && une[0].Pourcent == 100 && une[0].Liaison == "Câble" && !une[0].Releve.HasValue, "appareils : la mesure du moment l'emporte sur la mémoire du récepteur (" + (dabord ? "après" : "avant") + ")");
+            }
+            Egal(40, Peripheriques.Fondre(new List<Peripherique> { pile(22, vuLe, "Récepteur"), pile(40, vuLe.AddHours(1), "Câble") })[0].Pourcent, "appareils : de deux souvenirs, le plus récent");
+            Func<ushort, byte, byte, byte, Logitech.Lu> charge = (code, a4, a5, a6) => { var lu = new Logitech.Lu(); Logitech.Charge(code, new byte[] { 0x11, 1, 6, 8, a4, a5, a6, 0 }, lu); return lu; };
+            Verifier(charge(0x1001, 0x10, 0x76, 0x81).Pourcent == 100 && !charge(0x1001, 0x10, 0x76, 0x81).EnCharge, "batterie : branchée et pleine, elle ne charge plus");
+            Verifier(charge(0x1001, 0x0E, 0xD8, 0x80).EnCharge && !charge(0x1001, 0x0E, 0xD8, 0x00).EnCharge, "batterie : en charge seulement sur le secteur");
+            Verifier(charge(0x1000, 15, 3, 0).Pourcent == 15 && !charge(0x1000, 15, 3, 0).EnCharge && charge(0x1000, 90, 0, 3).Pourcent == 100, "batterie : niveau annoncé, pleine à l'état 3");
+            Verifier(charge(0x1000, 50, 30, 4).EnCharge && !charge(0x1004, 50, 0, 4).EnCharge, "batterie : l'état 4 est une charge lente pour l'une, une erreur pour l'autre");
+            var ancienLu = new Logitech.Lu { Nom = "Souris G", Pourcent = 22, EnCharge = true, Recepteur = true, Vu = vuLe };
+            var souvenir = Logitech.Souvenir(ancienLu, new[] { ancienLu, new Logitech.Lu { Nom = "Souris G", Pourcent = 100, Vu = vuLe.AddHours(3) }, new Logitech.Lu { Nom = "Clavier", Pourcent = 9, Vu = vuLe.AddHours(9) } });
+            Verifier(souvenir.Pourcent == 100 && souvenir.Recepteur && !souvenir.EnCharge, "appareil muet : son dernier relevé, même par câble, sans prétendre qu'il charge");
+            Verifier(Logitech.Numero(1) != Logitech.Numero(2) && Logitech.Numero(7) != Logitech.Numero(8) && Logitech.Numero(8) >= 8 && Logitech.Numero(15) <= 15, "questions : jamais deux fois de suite le même numéro");
             var tries = Peripheriques.Trier(new List<Peripherique> { new Peripherique { Nom = "Micro", Genre = GenreAppareil.Micro }, new Peripherique { Nom = "Souris", Pourcent = 80 }, new Peripherique { Nom = "Clavier", Pourcent = 12 } });
             Egal("Clavier,Souris,Micro", string.Join(",", tries.ConvertAll(app => app.Nom)), "appareils : la charge la plus basse en tête, sans charge ensuite");
             Verifier(Appareils.CouleurDe(5).Equals(Theme.Rouge) && Appareils.CouleurDe(15).Equals(Theme.Jaune) && Appareils.CouleurDe(20).Equals(Theme.Vert), "batteries : rouge sous 10 %, jaune sous 20 %, vert sinon");

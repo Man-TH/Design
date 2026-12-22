@@ -4,7 +4,7 @@ using Design.Natif;
 
 namespace Design.Interface
 {
-    // Ombre d'un volet, dans sa propre fenêtre, juste derrière lui.
+    // Ombre d'un volet, dans sa propre fenêtre, juste derrière lui, quand Windows ne peut pas la composer sous le verre.
     sealed class OmbreVolet : Surface
     {
         RectF forme;
@@ -50,7 +50,9 @@ namespace Design.Interface
     // quand il perd le focus.
     public abstract class Volet : Surface
     {
-        readonly OmbreVolet ombre = new OmbreVolet();
+        OmbreVolet ombre;   // nulle quand Windows la compose
+        internal OmbreVolet Ombre { get { return ombre; } }
+        Decor decor;
         Action fermeture;
         protected RectF Cadre { get; private set; }
         public bool Ouvert { get; private set; }
@@ -58,7 +60,30 @@ namespace Design.Interface
 
         protected Volet(string titre) : this(titre, true) { }
         protected Volet(string titre, bool activable) : this(titre, activable, false) { }
-        protected Volet(string titre, bool activable, bool traversable) : base(titre, activable, true, traversable) { presence = new Presence(this, ombre); }
+        protected Volet(string titre, bool activable, bool traversable) : base(titre, activable, true, traversable) { presence = new Presence(this); }
+
+        // Ombre du volet à sa place : composée avec le verre, sinon dans sa fenêtre.
+        void PlacerOmbre(int x, int y, int l, int h)
+        {
+            if (decor == null && ombre == null)
+            {
+                decor = Decor;
+                if (decor == null) ombre = new OmbreVolet { GarderMontree = GarderMontree }; else decor.Lisere = false;
+            }
+            if (decor != null) decor.Tailler(l, h, Rayon, CouleurOmbre, OmbreFlou, OmbreDecalage);
+            else ombre.Poser(x, y, l, h, Rayon, OmbreDecalage, OmbreFlou, CouleurOmbre);
+        }
+        protected override int MargeVerreHaut { get { return Math.Max(base.MargeVerreHaut, OmbreVolet.Marge(OmbreFlou) + OmbreDecalage); } }
+
+        // Une lumière suit la souris sous le verre, sans que rien ne soit repeint.
+        bool eclaire;
+        protected override void SourisSur(int x, int y)
+        {
+            if (decor == null) return;
+            decor.Eclairer(x, y);
+            if (!eclaire) { eclaire = true; decor.Attention(true, false); }
+        }
+        protected override void SourisPartie() { if (eclaire) { eclaire = false; decor.Attention(false, false); } }
 
         // Point de l'écran d'où le volet grandit : ce qui l'a ouvert. Sans lui, son centre.
         protected Win32.POINT? Ancre;
@@ -98,13 +123,14 @@ namespace Design.Interface
             Cadre = new RectF(0, 0, l, h);
             Ouvert = true;
             if (!Visible) PreparerEntree(x, y, l, h);
-            ombre.Poser(x, y, l, h, Rayon, OmbreDecalage, OmbreFlou, CouleurOmbre);
+            PlacerOmbre(x, y, l, h);
             Placer(x, y, l, h);
             // Le volet et sa plaque d'abord, puis l'ombre dessous, pour qu'elle ne passe jamais devant.
             bool montre = Visible;
             if (!montre) { if (SousFenetre != IntPtr.Zero) AfficherSous(SousFenetre); else Afficher(); }
             else if (ReleverEnRouvrant) RemettreDevant();
-            if (!ombre.Visible) ombre.AfficherSous(Dessous);
+            if (ombre == null) { }
+            else if (!ombre.Visible) ombre.AfficherSous(Dessous);
             else if (!montre || ReleverEnRouvrant) ombre.PoserSous(Dessous);
             presence.Animer();
         }
@@ -112,18 +138,19 @@ namespace Design.Interface
         // Montre d'avance les trois fenêtres du volet, sans rien peindre.
         protected void Preparer(int x, int y, int l, int h)
         {
-            GarderMontree = ombre.GarderMontree = true;
+            GarderMontree = true;
+            if (ombre != null) ombre.GarderMontree = true;
             if (Ouvert || Endormie || presence.Sort) return;
             Cadre = new RectF(0, 0, l, h);
-            Presenter(0, 1, 0, 0); ombre.Presenter(0, 1, 0, 0);
-            ombre.Poser(x, y, l, h, Rayon, OmbreDecalage, OmbreFlou, CouleurOmbre);
+            PlacerOmbre(x, y, l, h);
+            Presenter(0, 1, 0, 0); if (ombre != null) ombre.Presenter(0, 1, 0, 0);
             Placer(x, y, l, h);
-            Afficher(); ombre.AfficherSous(Dessous);
-            Masquer(); ombre.Masquer();
-            Presenter(1, 1, 0, 0); ombre.Presenter(1, 1, 0, 0);
+            Afficher(); if (ombre != null) ombre.AfficherSous(Dessous);
+            Masquer(); if (ombre != null) ombre.Masquer();
+            Presenter(1, 1, 0, 0); if (ombre != null) ombre.Presenter(1, 1, 0, 0);
         }
 
-        internal override void QuitterEcran() { if (presence.Sort) presence.Finir(); base.QuitterEcran(); ombre.QuitterEcran(); }
+        internal override void QuitterEcran() { if (presence.Sort) presence.Finir(); base.QuitterEcran(); if (ombre != null) ombre.QuitterEcran(); }
 
         // Diagnostic : peint le volet hors de l'écran, sans le montrer.
         protected void PreparerHorsEcran(int l, int h)
@@ -140,13 +167,13 @@ namespace Design.Interface
         public void PoserVoletSous(IntPtr dessus)
         {
             PoserSous(dessus);
-            ombre.PoserSous(Dessous);
+            PoserOmbre();
         }
 
-        internal void PoserOmbre() { ombre.PoserSous(Dessous); }
+        internal void PoserOmbre() { if (ombre != null) ombre.PoserSous(Dessous); }
 
         // L'ombre suit : elle bouge avec le volet.
-        internal override void Immobiliser(int margeX, int margeY) { base.Immobiliser(margeX, margeY); ombre.Immobiliser(margeX, margeY); }
+        internal override void Immobiliser(int margeX, int margeY) { base.Immobiliser(margeX, margeY); if (ombre != null) ombre.Immobiliser(margeX, margeY); }
 
         // Même taille, même contenu : volet et ombre se déplacent ensemble, sans redessin.
         protected void DeplacerVolet(int x, int y)
@@ -154,6 +181,7 @@ namespace Design.Interface
             var ecran = Win32.EcranPrincipal();
             if (x + Largeur > ecran.Right - 4) x = ecran.Right - 4 - Largeur;
             if (x < ecran.Left + 4) x = ecran.Left + 4;
+            if (ombre == null) { PlacerOmbre(x, y, Largeur, Hauteur); Deplacer(x, y); return; }
             // Volet et ombre bougent dans la même transaction.
             if (ombre.MemeForme(Largeur, Hauteur, Rayon, OmbreDecalage, OmbreFlou, CouleurOmbre))
             {
@@ -168,18 +196,18 @@ namespace Design.Interface
         public void Fermer()
         {
             if (!Ouvert) return;
-            Ouvert = false;
+            Ouvert = false; SourisPartie();
             AvantFermeture();
             bool sort = EchelleDepart >= 0 && Visible && Mouvement.Permis && presence.Sortir();
             Masquer(sort);
-            if (sort) presence.AnimerSortie(); else { presence.Finir(); ombre.Masquer(); }
+            if (sort) presence.AnimerSortie(); else { presence.Finir(); if (ombre != null) ombre.Masquer(); }
             Calque.Liberer(ref fondPeint);
-            if (RendreEnFermant) { RendreImage(); if (!sort) ombre.RendreImage(); }
+            if (RendreEnFermant) { RendreImage(); if (!sort && ombre != null) ombre.RendreImage(); }
             var f = fermeture; fermeture = null;
             if (f != null) f();
         }
 
-        internal void FinSortie() { if (RendreEnFermant) ombre.RendreImage(); }
+        internal void FinSortie() { if (RendreEnFermant && ombre != null) ombre.RendreImage(); }
 
         // Ferme aussi ce qui dépend du volet, comme un sous-menu.
         protected virtual void AvantFermeture() { }
@@ -243,6 +271,6 @@ namespace Design.Interface
 
         protected abstract void DessinerContenu(Pinceau p);
 
-        public override void Dispose() { presence.Dispose(); Calque.Liberer(ref fondPeint); ombre.Dispose(); tranches.Dispose(); base.Dispose(); }
+        public override void Dispose() { presence.Dispose(); Calque.Liberer(ref fondPeint); if (ombre != null) ombre.Dispose(); tranches.Dispose(); base.Dispose(); }
     }
 }

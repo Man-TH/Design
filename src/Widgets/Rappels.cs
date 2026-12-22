@@ -95,6 +95,18 @@ namespace Design.Widgets
             }
         }
 
+        internal static string Nouveau { get { return Langue.T("Nouveau rappel", "New reminder"); } }
+
+        // La ligne suivante est déjà là, prête à recevoir le prochain rappel.
+        void Ajout(Scene s, float cy, float h)
+        {
+            bool sur = s.Survol("nouveau");
+            s.P.Anneau(s.G + 8.5f, cy, 7.6f, 1.4f, 1, Theme.Texte.Opacite(sur ? .5f : .22f));
+            s.Glyphe("\uE710", s.G + 8.5f, cy, Theme.WidgetGlyphePetit, Theme.Texte.Opacite(sur ? 1 : .5f));
+            s.Ecrire(Nouveau, new RectF(s.G + 26, cy - 10, s.D, cy + 10), Theme.WidgetTexte, sur ? Theme.Texte : Theme.Texte3);
+            s.Zone("nouveau", new RectF(s.G - 4, cy - h / 2, s.D, cy + h / 2), Editer);
+        }
+
         // Nombre de rappels à faire, puis la liste, ceux à faire en premier.
         public override void Peindre(Scene s)
         {
@@ -129,7 +141,7 @@ namespace Design.Widgets
                     bool premiere = i == 0, sur = premiere && s.Survol("nouveau");
                     if (premiere) { s.P.Disque(s.G + 8.5f, cy, 8.5f, Theme.Orange.Opacite(sur ? .9f : .7f)); s.Glyphe("\uE710", s.G + 8.5f, cy, Theme.WidgetGlyphePetit, Theme.CapsuleSombre); }
                     else s.P.Anneau(s.G + 8.5f, cy, 7.6f, 1.4f, 1, Theme.Texte.Opacite(.14f));
-                    if (premiere) s.Ecrire(Langue.T("Nouveau rappel", "New reminder"), new RectF(s.G + 26, cy - 10, s.D, cy + 10), Theme.WidgetTexte, sur ? Theme.Texte : Theme.Texte2);
+                    if (premiere) s.Ecrire(Nouveau, new RectF(s.G + 26, cy - 10, s.D, cy + 10), Theme.WidgetTexte, sur ? Theme.Texte : Theme.Texte2);
                     s.P.Segment(s.G + 26, y + (i + 1) * h - 2, s.D, y + (i + 1) * h - 2, 1, Theme.Texte.Opacite(.08f));
                     if (premiere) s.Zone("nouveau", new RectF(s.G - 4, cy - h / 2, s.D, cy + h / 2), Editer);
                 }
@@ -138,7 +150,7 @@ namespace Design.Widgets
                 return;
             }
             int n = Math.Min(Math.Min(r.Count, MAX), (int)((s.B - y + 4) / h));
-            if (s.Grand) n = Math.Min(r.Count, (int)((s.B - y + 4) / h));
+            if (s.Grand) { h = 30; n = Math.Min(r.Count, (int)((s.B - y + 4) / h)); }
             for (int i = 0; i < n; i++)
             {
                 var x = r[i];
@@ -157,6 +169,7 @@ namespace Design.Widgets
                 if (i < n - 1) s.P.Segment(s.G + 2 * rc + 9, y + (i + 1) * h - 2, s.D, y + (i + 1) * h - 2, 1, Theme.Texte.Opacite(.08f));
                 s.Zone(sous, new RectF(s.G - 4, cy - h / 2, s.D, cy + h / 2), delegate { Cocher(ligne, attendu); });
             }
+            if (n == r.Count && y + (n + 1) * h <= s.B + 4) Ajout(s, y + n * h + h / 2 - 2, h);
         }
     }
 }

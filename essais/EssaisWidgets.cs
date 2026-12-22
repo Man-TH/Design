@@ -386,6 +386,10 @@ namespace Design.Essais
                      "en-tête : seul ce qui est connu, sans séparateur orphelin");
 
             // Calendrier, rappels, fichiers et courriels : calculs des graphiques.
+            var lundis = Calendrier.SemaineDe(new DateTime(2027, 1, 1), DayOfWeek.Monday);
+            Verifier(lundis.Length == 7 && lundis[0] == new DateTime(2026, 12, 28) && lundis[6] == new DateTime(2027, 1, 3), "calendrier : semaine à cheval sur deux années, lundi d'abord");
+            Verifier(Calendrier.SemaineDe(new DateTime(2026, 12, 21), DayOfWeek.Sunday)[0] == new DateTime(2026, 12, 20), "calendrier : semaine qui commence le dimanche");
+            Verifier(Calendrier.SemaineDe(new DateTime(2026, 12, 20), DayOfWeek.Monday)[6] == new DateTime(2026, 12, 20), "calendrier : dimanche en fin de semaine française");
             Verifier(CalendrierDuMois.PartDuJour(jour) == 0 && CalendrierDuMois.PartDuJour(jour.AddHours(12)) == .5f && CalendrierDuMois.PartDuJour(jour.AddHours(18)) == .75f,
                      "calendrier : anneau vide à minuit, à moitié à midi, aux trois quarts à 18 h");
             Verifier(Rappels.EnGrains(5, 200) && !Rappels.EnGrains(60, 200) && !Rappels.EnGrains(0, 200), "rappels : un grain par rappel tant qu'il reste lisible, sinon une barre");

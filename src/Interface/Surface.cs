@@ -89,20 +89,28 @@ namespace Design.Interface
 
         // Course de la plaque sans redimensionner sa fenêtre, de chaque côté.
         protected virtual int MargeVerre { get { return 192; } }
+        protected virtual int MargeVerreHaut { get { return 48; } }
 
         void PoserVerre()
         {
-            if (!flou || repliAccent || Largeur <= 0) return;
-            if (plaque == null)
-            {
-                plaque = Plaque.Creer(Win32.Titre(Hwnd) + ".Verre", auFond);
-                if (plaque == null) { repliAccent = true; Verre.Flouter(Hwnd); return; }
-                plaque.MargeL = MargeVerre;
-            }
+            if (Largeur <= 0 || !AvoirPlaque()) return;
             var f = new List<RectF>();
             FormesVerre(f);
             plaque.Poser(X, Y, Largeur, Hauteur, f, RayonVerre);
         }
+
+        bool AvoirPlaque()
+        {
+            if (!flou || repliAccent) return false;
+            if (plaque != null) return true;
+            plaque = Plaque.Creer(Win32.Titre(Hwnd) + ".Verre", auFond);
+            if (plaque == null) { repliAccent = true; Verre.Flouter(Hwnd); return false; }
+            plaque.MargeL = MargeVerre; plaque.MargeH = MargeVerreHaut;
+            return true;
+        }
+
+        // Fond composé par Windows. Nul sur les versions qui n'ont que le flou d'accent : la surface peint alors tout.
+        protected Decor Decor { get { return AvoirPlaque() ? plaque.Decor : null; } }
 
         // Fenêtre la plus basse de la surface, sous laquelle se range l'ombre.
         public IntPtr Dessous { get { return plaque != null && plaque.Montree ? plaque.Hwnd : Hwnd; } }
@@ -499,6 +507,8 @@ namespace Design.Interface
         }
         protected virtual void Touche(int vk) { }
         protected virtual void Desactivee() { }
+        protected virtual void SourisSur(int x, int y) { }
+        protected virtual void SourisPartie() { }
 
         void Souris(int msg, int x, int y)
         {
@@ -719,6 +729,7 @@ namespace Design.Interface
                 bool traite = false;
                 IntPtr r = s.Message(msg, w, l, ref traite);
                 if (traite) return r;
+                if (msg == Win32.WM_MOUSEMOVE) s.SourisSur(s.DansX(Win32.BasMot(l)), s.DansY(Win32.HautMot(l)));
                 switch (msg)
                 {
                     case Win32.WM_MOUSEMOVE: case Win32.WM_LBUTTONDOWN: case Win32.WM_LBUTTONUP: case Win32.WM_RBUTTONUP:
@@ -728,7 +739,7 @@ namespace Design.Interface
                     case Win32.WM_MBUTTONUP:
                         s.ClicMilieu(s.CleSous(s.DansX(Win32.BasMot(l)), s.DansY(Win32.HautMot(l)))); return IntPtr.Zero;
                     case Win32.WM_MOUSELEAVE:
-                        s.suiviSortie = false;
+                        s.suiviSortie = false; s.SourisPartie();
                         if (s.survolee != null) { s.survolee = null; s.SurvolChange(null); s.Redessiner(); }
                         return IntPtr.Zero;
                     case Win32.WM_MOUSEACTIVATE:
